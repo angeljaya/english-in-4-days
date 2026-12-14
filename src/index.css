@@ -2,47 +2,111 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-main: #f8fafc;
+  --bg-card: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --surface-soft: rgba(15, 23, 42, 0.04);
+  --accent-color: #10b981;
+  --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --base-size: 16px;
+  --card-pad: 1.25rem;
+  --section-gap: 1.25rem;
+}
+
+html.theme-dark {
+  --bg-main: #111318;
+  --bg-card: #191c24;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --surface-soft: rgba(255, 255, 255, 0.05);
+}
+
+html.font-serif { --font-family-base: Georgia, 'Times New Roman', serif; }
+html.font-mono  { --font-family-base: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+html.size-sm { --base-size: 14px; }
+html.size-md { --base-size: 16px; }
+html.size-lg { --base-size: 18px; }
+html.size-xl { --base-size: 20px; }
+
+html.air-wide {
+  --card-pad: 1.75rem;
+  --section-gap: 1.75rem;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
 }
 
+html {
+  font-size: var(--base-size);
+  font-family: var(--font-family-base);
+}
+
 html, body, #root { min-height: 100%; }
 
 body {
-  background: radial-gradient(1200px 800px at 50% -10%, #132038 0%, #0b1220 55%, #05080f 100%) fixed;
-  color: #e6edf7;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: var(--bg-main);
+  color: var(--text-main);
   overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
+
+html:not(.theme-dark) .text-slate-100,
+html:not(.theme-dark) .text-slate-200 { color: #0f172a !important; }
+html:not(.theme-dark) .text-slate-300 { color: #334155 !important; }
+html:not(.theme-dark) .text-slate-400,
+html:not(.theme-dark) .text-slate-500 { color: #64748b !important; }
+html:not(.theme-dark) .bg-white\/5 { background-color: rgba(15, 23, 42, 0.04) !important; }
+html:not(.theme-dark) .bg-white\/10 { background-color: rgba(15, 23, 42, 0.08) !important; }
+html:not(.theme-dark) .border-white\/5,
+html:not(.theme-dark) .border-white\/10 { border-color: rgba(15, 23, 42, 0.09) !important; }
+html:not(.theme-dark) .bg-ink\/90 { background-color: rgba(248, 250, 252, 0.92) !important; }
+
+.text-accent { color: var(--accent-color) !important; }
+.bg-accent { background-color: var(--accent-color) !important; }
+.border-accent { border-color: var(--accent-color) !important; }
 
 button { touch-action: manipulation; }
 
-/* IMPORTANTE: las clases con @apply deben ir dentro de @layer components */
 @layer components {
-  .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 1rem); }
+  .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 2rem); }
 
   .card {
-    @apply bg-panel/80 border border-white/5 rounded-2xl;
-    backdrop-filter: blur(8px);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1.25rem;
+    padding: var(--card-pad);
+    box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.06);
+    transition: background-color 0.25s ease, padding 0.2s ease;
   }
 
   .btn {
-    @apply min-h-[48px] px-4 rounded-xl font-semibold transition-all active:scale-95 select-none;
+    @apply min-h-[44px] px-4 rounded-xl font-semibold transition-all active:scale-95 select-none;
   }
-  .btn-primary { @apply btn bg-accent text-slate-900 hover:brightness-110; }
-  .btn-ghost   { @apply btn bg-white/5 text-slate-100 hover:bg-white/10; }
-  .btn-danger  { @apply btn bg-danger text-white hover:brightness-110; }
-  .btn-info    { @apply btn bg-info text-slate-900 hover:brightness-110; }
+  .btn-primary { @apply btn text-white hover:brightness-110; background-color: var(--accent-color); }
+  .btn-ghost   { @apply btn hover:opacity-80; background-color: var(--surface-soft); color: var(--text-main); }
+  .btn-danger  { @apply btn bg-rose-500 text-white hover:brightness-110; }
+  .btn-info    { @apply btn bg-sky-500 text-white hover:brightness-110; }
 
   .chip { @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold; }
 }
 
-.scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 999px; }
+.space-y-4 > :not([hidden]) ~ :not([hidden]),
+.space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--section-gap);
+}
 
-.animate-fade { animation: fade .25s ease-out; }
+.scroll-thin::-webkit-scrollbar { height: 5px; width: 5px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgba(100,116,139,.25); border-radius: 999px; }
+
+.animate-fade { animation: fade .2s ease-out; }
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 .pulse-rec { animation: pulse-rec 1.2s infinite; }

@@ -221,9 +221,18 @@ export default function OralSimulator({
               rows={3}
               className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-accent resize-none"
             />
-            <button onClick={() => setShowModel((v) => !v)} className="mt-3 btn-ghost w-full text-xs">
-              {showModel ? 'Ocultar respuesta modelo' : 'Ver respuesta modelo para comparar'}
-            </button>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => speak(myAnswers[challenges[current]?.text] || '')}
+                disabled={!myAnswers[challenges[current]?.text]?.trim()}
+                className="btn-info flex-1 text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
+              >
+                <Volume2 className="w-4 h-4" /> Escuchar mi respuesta
+              </button>
+              <button onClick={() => setShowModel((v) => !v)} className="btn-ghost flex-1 text-xs">
+                {showModel ? 'Ocultar modelo' : 'Ver respuesta modelo'}
+              </button>
+            </div>
             {showModel && challenges[current]?.model && (
               <button
                 onClick={() => speak(challenges[current].model)}

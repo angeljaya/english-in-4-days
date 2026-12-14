@@ -275,6 +275,35 @@ export const days = [
               { en: 'Were you at school yesterday?', es: '¿Estabas en la escuela ayer?' },
             ],
           },
+      {
+        id: '1.5',
+        title: 'Bloque 1.5 ? Los 7 d?as de la semana y regla ON',
+        sections: [
+          {
+            id: '1.5.a',
+            type: 'vocab',
+            title: 'D?as de la semana (siempre con may?scula)',
+            items: [
+              { en: 'Monday', es: 'mandei ? lunes' },
+              { en: 'Tuesday', es: 'tiusdei ? martes' },
+              { en: 'Wednesday', es: 'uenzdei ? mi?rcoles (D muda)' },
+              { en: 'Thursday', es: 'zersdei ? jueves' },
+              { en: 'Friday', es: 'fraidei ? viernes' },
+              { en: 'Saturday', es: 'saturdei ? s?bado' },
+              { en: 'Sunday', es: 'sandei ? domingo' },
+            ],
+          },
+          {
+            id: '1.5.b',
+            type: 'rule',
+            title: 'Regla de oro: usa ON (nunca THE)',
+            items: [
+              { en: 'I have my final exam on Thursday.', es: 'Tengo mi examen final el jueves (ON Thursday).' },
+              { en: 'We rest on Sunday.', es: 'Descansamos el domingo (ON Sunday).' },
+            ],
+          },
+        ],
+      },
         ],
       },
     ],
