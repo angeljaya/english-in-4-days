@@ -1,0 +1,327 @@
+import { useState } from 'react';
+import { splitSentences } from '../hooks/useSpeech';
+import {
+  Volume2,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  MessageCircleQuestion,
+  BookMarked,
+  PlayCircle,
+  Mic,
+} from 'lucide-react';
+
+// ============================================================
+//  Subcomponente: fila de vocabulario
+// ============================================================
+function VocabRow({ item, onSpeak, isDone, onToggleDone }) {
+  return (
+    <div
+      className={`flex items-center gap-2 p-3 rounded-xl border transition ${
+        isDone
+          ? 'bg-accent/10 border-accent/30'
+          : 'bg-white/5 border-white/5 hover:bg-white/10'
+      }`}
+    >
+      <button
+        onClick={() => onSpeak(item.en)}
+        className="flex-shrink-0 w-10 h-10 grid place-items-center rounded-lg bg-info/15 text-info hover:bg-info/25 active:scale-95 transition"
+        aria-label={`Escuchar ${item.en}`}
+      >
+        <Volume2 className="w-5 h-5" />
+      </button>
+
+      <button
+        onClick={() => onToggleDone(`${item.en}|${item.es}`)}
+        className="flex-1 text-left min-w-0"
+      >
+        <p className="text-sm font-semibold text-slate-100 truncate">{item.en}</p>
+        <p className="text-xs text-slate-400 truncate">{item.es}</p>
+      </button>
+
+      <button
+        onClick={() => onToggleDone(`${item.en}|${item.es}`)}
+        className={`flex-shrink-0 w-8 h-8 grid place-items-center rounded-lg transition ${
+          isDone
+            ? 'bg-accent text-slate-900'
+            : 'bg-white/5 text-slate-500 hover:bg-white/10'
+        }`}
+      >
+        <Check className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+// ============================================================
+//  Subcomponente: tarjeta de modal (Día 3)
+// ============================================================
+function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onToggleDone }) {
+  const { n, name, use, formula, examples, reading, challenges } = card;
+
+  const speakExamples = () => {
+    const all = [
+      ...examples.affirmative,
+      ...examples.negative,
+      ...examples.question,
+    ];
+    onSpeakSequence(all, { pauseMs: 900 });
+  };
+
+  return (
+    <div className="card p-4 animate-fade">
+      {/* Header */}
+      <button
+        onClick={onToggle}
+        className="w-full flex items-center gap-3 text-left"
+      >
+        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-warn/15 text-warn grid place-items-center font-extrabold">
+          {n}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-base font-extrabold text-slate-100">{name}</p>
+          <p className="text-xs text-slate-400 truncate">{use}</p>
+        </div>
+        {isOpen ? (
+          <ChevronUp className="w-5 h-5 text-slate-400 flex-shrink-0" />
+        ) : (
+          <ChevronDown className="w-5 h-5 text-slate-400 flex-shrink-0" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="mt-4 space-y-4 animate-fade">
+          {/* Fórmula */}
+          <div className="p-3 rounded-xl bg-info/10 border border-info/20">
+            <p className="text-[10px] uppercase tracking-wider text-info font-bold mb-1">
+              Fórmula
+            </p>
+            <p className="text-sm text-slate-100 font-mono leading-relaxed">
+              {formula}
+            </p>
+          </div>
+
+          {/* Ejemplos + / - / ? */}
+          <div className="space-y-3">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-accent font-bold mb-1">
+                Afirmativo (+)
+              </p>
+              {examples.affirmative.map((ex, i) => (
+                <button
+                  key={i}
+                  onClick={() => onSpeak(ex)}
+                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-accent/5 hover:bg-accent/10 transition"
+                >
+                  <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
+                  <span className="text-sm text-slate-200">{ex}</span>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-danger font-bold mb-1">
+                Negativo (−)
+              </p>
+              {examples.negative.map((ex, i) => (
+                <button
+                  key={i}
+                  onClick={() => onSpeak(ex)}
+                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-danger/5 hover:bg-danger/10 transition"
+                >
+                  <Volume2 className="w-4 h-4 text-danger flex-shrink-0 mt-0.5" />
+                  <span className="text-sm text-slate-200">{ex}</span>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-info font-bold mb-1">
+                Pregunta (?)
+              </p>
+              {examples.question.map((ex, i) => (
+                <button
+                  key={i}
+                  onClick={() => onSpeak(ex)}
+                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-info/5 hover:bg-info/10 transition"
+                >
+                  <Volume2 className="w-4 h-4 text-info flex-shrink-0 mt-0.5" />
+                  <span className="text-sm text-slate-200">{ex}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Lectura */}
+          <div className="p-3 rounded-xl bg-white/5 border border-white/5">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] uppercase tracking-wider text-warn font-bold flex items-center gap-1">
+                <BookMarked className="w-3 h-3" /> Lectura de contexto
+              </p>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => onSpeak(reading)}
+                  className="w-8 h-8 grid place-items-center rounded-lg bg-warn/15 text-warn hover:bg-warn/25 transition"
+                  aria-label="Escuchar lectura"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => onSpeakSequence(splitSentences(reading), { pauseMs: 1400 })}
+                  className="w-8 h-8 grid place-items-center rounded-lg bg-info/15 text-info hover:bg-info/25 transition"
+                  aria-label="Shadowing"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <p className="text-sm text-slate-200 leading-relaxed">{reading}</p>
+          </div>
+
+          {/* Challenges */}
+          <div className="p-3 rounded-xl bg-accent/5 border border-accent/20">
+            <p className="text-[10px] uppercase tracking-wider text-accent font-bold mb-2 flex items-center gap-1">
+              <MessageCircleQuestion className="w-3 h-3" /> Challenges
+            </p>
+            <div className="space-y-1.5">
+              {challenges.map((c, i) => (
+                <button
+                  key={i}
+                  onClick={() => onSpeak(c)}
+                  className="w-full text-left flex items-start gap-2 text-sm text-slate-200 hover:text-accent transition"
+                >
+                  <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
+                  <span>{c}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Botón marcar dominado */}
+          <button
+            onClick={() => onToggleDone(`modal-${n}`)}
+            className={`w-full btn ${
+              done
+                ? 'bg-accent text-slate-900'
+                : 'bg-white/5 text-slate-200 hover:bg-white/10'
+            } flex items-center justify-center gap-2`}
+          >
+            <Check className="w-4 h-4" />
+            {done ? 'Dominado' : 'Marcar como dominado'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+//  Componente principal
+// ============================================================
+export default function LessonCard({ section, speak, speakSequence, done = {}, onToggle }) {
+  const [openCards, setOpenCards] = useState({});
+
+  const toggleDone = (key) => onToggle(key);
+
+  const toggleCard = (n) => {
+    setOpenCards((prev) => ({ ...prev, [n]: !prev[n] }));
+  };
+
+  const doneCount = Object.values(done).filter(Boolean).length;
+
+  return (
+    <section className="card p-4 animate-fade">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-extrabold text-slate-100 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-warn" />
+          {section.title}
+        </h3>
+        {doneCount > 0 && (
+          <span className="chip bg-accent/15 text-accent text-[10px]">
+            {doneCount} ✓
+          </span>
+        )}
+      </div>
+
+      {/* VOCAB / RULE / TENSE / CONJUGATION */}
+      {['vocab', 'rule', 'tense', 'conjugation'].includes(section.type) && (
+        <div className="space-y-2">
+          {section.items.map((item, i) => (
+            <VocabRow
+              key={i}
+              item={item}
+              onSpeak={speak}
+              isDone={!!done[`${item.en}|${item.es}`]}
+              onToggleDone={toggleDone}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* MODALS (Día 3) */}
+      {section.type === 'modals' && (
+        <div className="space-y-3">
+          {section.cards.map((card) => (
+            <ModalCard
+              key={card.n}
+              card={card}
+              onSpeak={speak}
+              onSpeakSequence={speakSequence}
+              isOpen={!!openCards[card.n]}
+              onToggle={() => toggleCard(card.n)}
+              done={!!done[`modal-${card.n}`]}
+              onToggleDone={toggleDone}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* SPEECH (Día 4 discursos) */}
+      {section.type === 'speech' && (
+        <div className="space-y-3">
+          <div className="p-3 rounded-xl bg-white/5 border border-white/5">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] uppercase tracking-wider text-info font-bold">
+                Guion modelo
+              </p>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => speak(section.text)}
+                  className="w-8 h-8 grid place-items-center rounded-lg bg-info/15 text-info hover:bg-info/25 transition"
+                  aria-label="Escuchar completo"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() =>
+                    speakSequence(splitSentences(section.text), { pauseMs: 1400 })
+                  }
+                  className="w-8 h-8 grid place-items-center rounded-lg bg-accent/15 text-accent hover:bg-accent/25 transition"
+                  aria-label="Shadowing por párrafos"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+              {section.text}
+            </p>
+          </div>
+
+          <button
+            onClick={() => toggleDone(`speech-${section.id}`)}
+            className={`w-full btn flex items-center justify-center gap-2 ${
+              done[`speech-${section.id}`]
+                ? 'bg-accent text-slate-900'
+                : 'bg-white/5 text-slate-200 hover:bg-white/10'
+            }`}
+          >
+            <Check className="w-4 h-4" />
+            {done[`speech-${section.id}`] ? 'Dominado' : 'Marcar como dominado'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
