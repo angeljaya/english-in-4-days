@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { splitSentences } from '../hooks/useSpeech';
+import { getModelAnswer } from '../data/modelAnswers';
 import {
   Volume2,
   Check,
@@ -10,12 +11,84 @@ import {
   BookMarked,
   PlayCircle,
   Mic,
+  Star,
 } from 'lucide-react';
+
+// ============================================================
+//  Botón de estrella: "Me cuesta" (Puntos Débiles)
+// ============================================================
+function WeakStar({ active, onClick, label }) {
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`flex-shrink-0 w-8 h-8 grid place-items-center rounded-lg transition ${
+        active ? 'bg-warn/20 text-warn' : 'bg-white/5 text-slate-500 hover:bg-white/10'
+      }`}
+      aria-label={active ? `Quitar de Puntos Débiles: ${label}` : `Marcar como me cuesta: ${label}`}
+      aria-pressed={active}
+    >
+      <Star className="w-4 h-4" fill={active ? 'currentColor' : 'none'} />
+    </button>
+  );
+}
+
+// Una frase con audio + estrella (ejemplos y challenges)
+function PhraseLine({ text, context, tone, onSpeak, weak, onToggleWeak }) {
+  const tones = {
+    accent: { bg: 'bg-accent/5 hover:bg-accent/10', icon: 'text-accent' },
+    danger: { bg: 'bg-danger/5 hover:bg-danger/10', icon: 'text-danger' },
+    info: { bg: 'bg-info/5 hover:bg-info/10', icon: 'text-info' },
+  };
+  const { bg, icon } = tones[tone] || tones.info;
+  return (
+    <div className={`flex items-start gap-2 p-2 rounded-lg transition ${bg}`}>
+      <button onClick={() => onSpeak(text)} className="flex-1 text-left flex items-start gap-2 min-w-0">
+        <Volume2 className={`w-4 h-4 flex-shrink-0 mt-0.5 ${icon}`} />
+        <span className="text-sm text-slate-200">{text}</span>
+      </button>
+      <WeakStar
+        active={!!weak[text]}
+        onClick={() => onToggleWeak({ en: text, es: context })}
+        label={text}
+      />
+    </div>
+  );
+}
+
+// Pregunta (challenge) con respuesta modelo desplegable
+function ChallengeLine({ text, idx, cardN, name, onSpeak, weak, onToggleWeak }) {
+  const [open, setOpen] = useState(false);
+  const model = getModelAnswer(cardN, idx);
+  return (
+    <div>
+      <PhraseLine text={text} context={`Pregunta · ${name}`} tone="accent" onSpeak={onSpeak} weak={weak} onToggleWeak={onToggleWeak} />
+      {model && (
+        <div className="ml-6 mt-1 mb-2">
+          <button onClick={() => setOpen((o) => !o)} className="text-[11px] font-bold text-accent">
+            {open ? 'Ocultar respuesta modelo' : 'Ver respuesta modelo'}
+          </button>
+          {open && (
+            <button
+              onClick={() => onSpeak(model)}
+              className="mt-1 w-full text-left flex items-start gap-2 p-2 rounded-lg bg-white/5 text-sm text-slate-200 animate-fade"
+            >
+              <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
+              <span>{model}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ============================================================
 //  Subcomponente: fila de vocabulario
 // ============================================================
-function VocabRow({ item, onSpeak, isDone, onToggleDone }) {
+function VocabRow({ item, onSpeak, isDone, onToggleDone, isWeak, onToggleWeak }) {
   return (
     <div
       className={`flex items-center gap-2 p-3 rounded-xl border transition ${
@@ -40,8 +113,11 @@ function VocabRow({ item, onSpeak, isDone, onToggleDone }) {
         <p className="text-xs text-slate-400 truncate">{item.es}</p>
       </button>
 
+      <WeakStar active={isWeak} onClick={() => onToggleWeak(item)} label={item.en} />
+
       <button
         onClick={() => onToggleDone(`${item.en}|${item.es}`)}
+        aria-label="Marcar como dominado"
         className={`flex-shrink-0 w-8 h-8 grid place-items-center rounded-lg transition ${
           isDone
             ? 'bg-accent text-slate-900'
@@ -57,7 +133,7 @@ function VocabRow({ item, onSpeak, isDone, onToggleDone }) {
 // ============================================================
 //  Subcomponente: tarjeta de modal (Día 3)
 // ============================================================
-function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onToggleDone }) {
+function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onToggleDone, weak, onToggleWeak }) {
   const { n, name, use, formula, examples, reading, challenges } = card;
 
   const speakExamples = () => {
@@ -109,14 +185,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
                 Afirmativo (+)
               </p>
               {examples.affirmative.map((ex, i) => (
-                <button
-                  key={i}
-                  onClick={() => onSpeak(ex)}
-                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-accent/5 hover:bg-accent/10 transition"
-                >
-                  <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                  <span className="text-sm text-slate-200">{ex}</span>
-                </button>
+                <PhraseLine key={i} text={ex} context={`Tarjeta ${name}`} tone="accent" onSpeak={onSpeak} weak={weak} onToggleWeak={onToggleWeak} />
               ))}
             </div>
 
@@ -125,14 +194,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
                 Negativo (−)
               </p>
               {examples.negative.map((ex, i) => (
-                <button
-                  key={i}
-                  onClick={() => onSpeak(ex)}
-                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-danger/5 hover:bg-danger/10 transition"
-                >
-                  <Volume2 className="w-4 h-4 text-danger flex-shrink-0 mt-0.5" />
-                  <span className="text-sm text-slate-200">{ex}</span>
-                </button>
+                <PhraseLine key={i} text={ex} context={`Tarjeta ${name}`} tone="danger" onSpeak={onSpeak} weak={weak} onToggleWeak={onToggleWeak} />
               ))}
             </div>
 
@@ -141,14 +203,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
                 Pregunta (?)
               </p>
               {examples.question.map((ex, i) => (
-                <button
-                  key={i}
-                  onClick={() => onSpeak(ex)}
-                  className="w-full text-left flex items-start gap-2 p-2 rounded-lg bg-info/5 hover:bg-info/10 transition"
-                >
-                  <Volume2 className="w-4 h-4 text-info flex-shrink-0 mt-0.5" />
-                  <span className="text-sm text-slate-200">{ex}</span>
-                </button>
+                <PhraseLine key={i} text={ex} context={`Tarjeta ${name}`} tone="info" onSpeak={onSpeak} weak={weak} onToggleWeak={onToggleWeak} />
               ))}
             </div>
           </div>
@@ -186,14 +241,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
             </p>
             <div className="space-y-1.5">
               {challenges.map((c, i) => (
-                <button
-                  key={i}
-                  onClick={() => onSpeak(c)}
-                  className="w-full text-left flex items-start gap-2 text-sm text-slate-200 hover:text-accent transition"
-                >
-                  <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                  <span>{c}</span>
-                </button>
+                <ChallengeLine key={i} text={c} idx={i} cardN={n} name={name} onSpeak={onSpeak} weak={weak} onToggleWeak={onToggleWeak} />
               ))}
             </div>
           </div>
@@ -219,7 +267,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
 // ============================================================
 //  Componente principal
 // ============================================================
-export default function LessonCard({ section, speak, speakSequence, done = {}, onToggle }) {
+export default function LessonCard({ section, speak, speakSequence, done = {}, onToggle, weak = {}, onToggleWeak }) {
   const [openCards, setOpenCards] = useState({});
 
   const toggleDone = (key) => onToggle(key);
@@ -254,6 +302,8 @@ export default function LessonCard({ section, speak, speakSequence, done = {}, o
               onSpeak={speak}
               isDone={!!done[`${item.en}|${item.es}`]}
               onToggleDone={toggleDone}
+              isWeak={!!weak[item.en]}
+              onToggleWeak={onToggleWeak}
             />
           ))}
         </div>
@@ -272,6 +322,8 @@ export default function LessonCard({ section, speak, speakSequence, done = {}, o
               onToggle={() => toggleCard(card.n)}
               done={!!done[`modal-${card.n}`]}
               onToggleDone={toggleDone}
+              weak={weak}
+              onToggleWeak={onToggleWeak}
             />
           ))}
         </div>

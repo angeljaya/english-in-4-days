@@ -1,4 +1,4 @@
-import { GraduationCap, Gauge, Globe2, Volume2, VolumeX } from 'lucide-react';
+import { GraduationCap, Gauge, Globe2, Volume2, VolumeX, BookOpen } from 'lucide-react';
 
 export default function Header({
   totalProgress = 0,
@@ -8,6 +8,7 @@ export default function Header({
   setAccent,
   isSpeaking,
   onStop,
+  onOpenReading,
 }) {
   return (
     <header className="backdrop-blur-xl bg-ink/90 border-b border-white/5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
@@ -27,6 +28,14 @@ export default function Header({
               </p>
             </div>
           </div>
+
+          <button
+            onClick={onOpenReading}
+            className="h-9 px-3 rounded-xl bg-white/5 text-slate-200 text-xs font-bold flex items-center gap-1.5 hover:bg-white/10 flex-shrink-0"
+            aria-label="Abrir modo lectura"
+          >
+            <BookOpen className="w-4 h-4" /> Leer
+          </button>
 
           <div className="text-right flex-shrink-0">
             <p className="text-[10px] uppercase tracking-wider text-slate-400">

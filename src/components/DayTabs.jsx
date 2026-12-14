@@ -1,15 +1,18 @@
-import { BookOpen, Mic2, Trophy } from 'lucide-react';
+import { BookOpen, Mic2, Trophy, Star, Home, Dumbbell, Search } from 'lucide-react';
 
 const TABS = [
+  { id: 'home', label: 'Inicio', icon: Home },
   { id: 'day1', label: 'Lun', icon: BookOpen },
   { id: 'day2', label: 'Mar', icon: BookOpen },
   { id: 'day3', label: 'Mié', icon: Trophy },
   { id: 'day4', label: 'Jue', icon: BookOpen },
   { id: 'oral', label: 'Oral', icon: Mic2, special: true },
-  { id: 'quiz', label: 'Quiz', icon: Trophy, special: true },
+  { id: 'practice', label: 'Práctica', icon: Dumbbell, special: true },
+  { id: 'weak', label: 'Débiles', icon: Star, special: true },
+  { id: 'search', label: 'Buscar', icon: Search, special: true },
 ];
 
-export default function DayTabs({ activeDay, setActiveDay, dayProgress = {} }) {
+export default function DayTabs({ activeDay, setActiveDay, dayProgress = {}, weakCount = 0 }) {
   return (
     <nav className="bg-ink/90 backdrop-blur-xl border-b border-white/5">
       <div className="max-w-2xl mx-auto px-3 py-2 overflow-x-auto scroll-thin">
@@ -32,6 +35,11 @@ export default function DayTabs({ activeDay, setActiveDay, dayProgress = {} }) {
               >
                 <Icon className="w-4 h-4" />
                 {tab.label}
+                {tab.id === 'weak' && weakCount > 0 && (
+                  <span className="ml-0.5 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-warn text-slate-900 text-[10px] font-extrabold">
+                    {weakCount}
+                  </span>
+                )}
                 {pct > 0 && !isActive && (
                   <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-accent" />
                 )}

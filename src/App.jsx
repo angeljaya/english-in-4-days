@@ -3,63 +3,99 @@ import Header from './components/Header';
 import DayTabs from './components/DayTabs';
 import LessonCard from './components/LessonCard';
 import OralSimulator from './components/OralSimulator';
-import QuizMode from './components/QuizMode';
+import Practice from './components/Practice';
+import WeakPoints from './components/WeakPoints';
+import Home from './components/Home';
+import Search from './components/Search';
+import ReadingMode from './components/ReadingMode';
 import { useSpeech } from './hooks/useSpeech';
 import { days } from './data/studyData';
+import { dateKey, loadStudyDays, saveStudyDays, computeStreak } from './utils/study';
 
 const PROGRESS_KEY = 'english-4d-progress-v2';
+const WEAK_KEY = 'english-4d-weak-v1';
+const REMINDER_KEY = 'english-4d-reminder-v1';
 
-function loadProgress() {
+const load = (key, fallback) => {
   try {
-    return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    return {};
+    return fallback;
   }
-}
+};
+const save = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+};
 
 // Cuántos elementos "marcables" tiene una sección y cuántos están hechos
 function sectionCount(section, doneMap = {}) {
   if (section.type === 'modals') {
-    return {
-      total: section.cards.length,
-      done: section.cards.filter((c) => doneMap[`modal-${c.n}`]).length,
-    };
+    return { total: section.cards.length, done: section.cards.filter((c) => doneMap[`modal-${c.n}`]).length };
   }
   if (section.type === 'speech') {
     return { total: 1, done: doneMap[`speech-${section.id}`] ? 1 : 0 };
   }
   const items = section.items || [];
-  return {
-    total: items.length,
-    done: items.filter((i) => doneMap[`${i.en}|${i.es}`]).length,
-  };
+  return { total: items.length, done: items.filter((i) => doneMap[`${i.en}|${i.es}`]).length };
 }
 
 export default function App() {
-  const [activeDay, setActiveDay] = useState('day1');
-  const [progress, setProgress] = useState(loadProgress);
+  // nav = pestaña activa + sub-pestaña opcional (p. ej. oral → exam)
+  const [nav, setNav] = useState({ tab: 'home', sub: undefined });
+  const [progress, setProgress] = useState(() => load(PROGRESS_KEY, {}));
+  const [weak, setWeak] = useState(() => load(WEAK_KEY, {}));
+  const [studyDays, setStudyDays] = useState(loadStudyDays);
+  const [reminder, setReminder] = useState(() => load(REMINDER_KEY, { time: '19:00', enabled: true }));
+  const [reading, setReading] = useState(false);
   const speech = useSpeech();
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-    } catch {}
-  }, [progress]);
-
-  // al cambiar de pestaña, subir al inicio
+  useEffect(() => save(PROGRESS_KEY, progress), [progress]);
+  useEffect(() => save(WEAK_KEY, weak), [weak]);
+  useEffect(() => save(REMINDER_KEY, reminder), [reminder]);
+  useEffect(() => saveStudyDays(studyDays), [studyDays]);
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [activeDay]);
+  }, [nav]);
 
-  const toggleDone = useCallback((sectionKey, itemKey) => {
-    setProgress((prev) => ({
-      ...prev,
-      [sectionKey]: { ...(prev[sectionKey] || {}), [itemKey]: !prev[sectionKey]?.[itemKey] },
-    }));
+  const go = useCallback((tab, sub) => {
+    setNav({ tab, sub });
   }, []);
 
+  // Registra que hoy estudiaste (para la racha)
+  const markStudied = useCallback(() => {
+    const today = dateKey();
+    setStudyDays((prev) => (prev.includes(today) ? prev : [...prev, today].slice(-400)));
+  }, []);
+
+  const toggleDone = useCallback(
+    (sectionKey, itemKey) => {
+      setProgress((prev) => ({
+        ...prev,
+        [sectionKey]: { ...(prev[sectionKey] || {}), [itemKey]: !prev[sectionKey]?.[itemKey] },
+      }));
+      markStudied();
+    },
+    [markStudied]
+  );
+
+  // Marca / desmarca una frase como "me cuesta" (la clave es el texto en inglés)
+  const toggleWeak = useCallback(
+    (item) => {
+      setWeak((prev) => {
+        const next = { ...prev };
+        if (next[item.en]) delete next[item.en];
+        else next[item.en] = { en: item.en, es: item.es || '', at: Date.now() };
+        return next;
+      });
+      markStudied();
+    },
+    [markStudied]
+  );
+
   const resetProgress = () => {
-    if (window.confirm('¿Borrar todo tu progreso?')) setProgress({});
+    if (window.confirm('¿Borrar todo tu progreso de lecciones? (Tus puntos débiles y tu racha se conservan)')) setProgress({});
   };
 
   const dayProgress = useMemo(() => {
@@ -84,11 +120,15 @@ export default function App() {
     return Math.round(vals.reduce((a, b) => a + b, 0) / (vals.length || 1));
   }, [dayProgress]);
 
-  const currentDay = days.find((d) => d.id === activeDay);
+  const streak = useMemo(() => computeStreak(studyDays), [studyDays]);
+  const studiedToday = studyDays.includes(dateKey());
+
+  const { tab, sub } = nav;
+  const currentDay = days.find((d) => d.id === tab);
+  const common = { speak: speech.speak, speakSequence: speech.speakSequence };
 
   return (
     <div className="min-h-screen safe-bottom">
-      {/* Header + pestañas pegados arriba juntos */}
       <div className="sticky top-0 z-40">
         <Header
           totalProgress={totalProgress}
@@ -98,9 +138,29 @@ export default function App() {
           setAccent={speech.setAccent}
           isSpeaking={speech.isSpeaking}
           onStop={speech.stop}
+          onOpenReading={() => setReading(true)}
         />
-        <DayTabs activeDay={activeDay} setActiveDay={setActiveDay} dayProgress={dayProgress} />
+        <DayTabs
+          activeDay={tab}
+          setActiveDay={(t) => go(t)}
+          dayProgress={dayProgress}
+          weakCount={Object.keys(weak).length}
+        />
       </div>
+
+      {tab === 'home' && (
+        <Home
+          dayProgress={dayProgress}
+          totalProgress={totalProgress}
+          streak={streak}
+          studiedToday={studiedToday}
+          weakCount={Object.keys(weak).length}
+          reminder={reminder}
+          setReminder={setReminder}
+          go={go}
+          openReading={() => setReading(true)}
+        />
+      )}
 
       {currentDay && (
         <main className="max-w-2xl mx-auto px-4 py-4 space-y-5">
@@ -127,10 +187,11 @@ export default function App() {
                   <LessonCard
                     key={key}
                     section={section}
-                    speak={speech.speak}
-                    speakSequence={speech.speakSequence}
+                    {...common}
                     done={progress[key] || {}}
                     onToggle={(itemKey) => toggleDone(key, itemKey)}
+                    weak={weak}
+                    onToggleWeak={toggleWeak}
                   />
                 );
               })}
@@ -143,10 +204,17 @@ export default function App() {
         </main>
       )}
 
-      {activeDay === 'oral' && (
+      {tab === 'oral' && (
         <OralSimulator
-          speak={speech.speak}
-          speakSequence={speech.speakSequence}
+          key={sub || 'exam'}
+          initialSub={sub || 'exam'}
+          {...common}
+          accent={speech.accent}
+          weak={weak}
+          onToggleWeak={toggleWeak}
+          markStudied={markStudied}
+          stopSpeech={speech.stop}
+          isSpeaking={speech.isSpeaking}
           startRecording={speech.startRecording}
           stopRecording={speech.stopRecording}
           isRecording={speech.isRecording}
@@ -155,7 +223,43 @@ export default function App() {
         />
       )}
 
-      {activeDay === 'quiz' && <QuizMode speak={speech.speak} />}
+      {tab === 'practice' && (
+        <Practice
+          key={sub || 'cloze'}
+          initialSub={sub || 'cloze'}
+          speak={speech.speak}
+          stopSpeech={speech.stop}
+          accent={speech.accent}
+          weak={weak}
+          onToggleWeak={toggleWeak}
+          markStudied={markStudied}
+        />
+      )}
+
+      {tab === 'weak' && (
+        <WeakPoints
+          weak={weak}
+          onToggleWeak={toggleWeak}
+          onClear={() => setWeak({})}
+          speak={speech.speak}
+          speakSequence={speech.speakSequence}
+          stop={speech.stop}
+          isSpeaking={speech.isSpeaking}
+        />
+      )}
+
+      {tab === 'search' && <Search speak={speech.speak} weak={weak} onToggleWeak={toggleWeak} onGo={(id) => go(id)} />}
+
+      {reading && (
+        <ReadingMode
+          onClose={() => {
+            speech.stop();
+            setReading(false);
+          }}
+          speak={speech.speak}
+          weak={weak}
+        />
+      )}
     </div>
   );
 }

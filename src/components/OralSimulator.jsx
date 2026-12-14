@@ -5,31 +5,15 @@ import {
   Volume2,
   Shuffle,
   Clock,
+  Timer,
   Trash2,
   BookOpen,
   RotateCcw,
 } from 'lucide-react';
 import { days } from '../data/studyData';
+import { getAllChallenges } from '../data/challenges';
+import ExamSim from './ExamSim';
 import { splitSentences } from '../hooks/useSpeech';
-
-// Extrae todas las challenges del Día 3
-function getAllChallenges() {
-  const list = [];
-  const day3 = days.find((d) => d.id === 'day3');
-  if (!day3) return list;
-  day3.blocks.forEach((block) => {
-    block.sections.forEach((section) => {
-      if (section.type === 'modals') {
-        section.cards.forEach((card) => {
-          card.challenges.forEach((c) => {
-            list.push({ card: card.name, text: c });
-          });
-        });
-      }
-    });
-  });
-  return list;
-}
 
 // Extrae los discursos del Día 4
 function getAllSpeeches() {
@@ -47,12 +31,20 @@ function getAllSpeeches() {
 }
 
 const TABS = [
+  { id: 'exam', label: 'Examen', icon: Timer },
   { id: 'interview', label: 'Entrevista', icon: Shuffle },
   { id: 'teleprompter', label: 'Teleprompter', icon: BookOpen },
   { id: 'free', label: 'Práctica libre', icon: Mic },
 ];
 
 export default function OralSimulator({
+  initialSub = 'exam',
+  accent,
+  weak,
+  onToggleWeak,
+  markStudied,
+  stopSpeech,
+  isSpeaking,
   speak,
   speakSequence,
   startRecording,
@@ -61,11 +53,12 @@ export default function OralSimulator({
   audioURL,
   clearAudio,
 }) {
-  const [tab, setTab] = useState('interview');
+  const [tab, setTab] = useState(initialSub);
 
   // ---------- ENTREVISTA ----------
   const challenges = useMemo(() => getAllChallenges(), []);
   const [current, setCurrent] = useState(0);
+  const [showModel, setShowModel] = useState(false);
   const [myAnswers, setMyAnswers] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('oral-answers')) || {};
@@ -87,6 +80,7 @@ export default function OralSimulator({
       n = Math.floor(Math.random() * challenges.length);
     }
     setCurrent(n);
+    setShowModel(false);
   };
 
   const askQuestion = () => {
@@ -160,6 +154,18 @@ export default function OralSimulator({
         })}
       </div>
 
+      {tab === 'exam' && (
+        <ExamSim
+          speak={speak}
+          stopSpeech={stopSpeech}
+          isSpeaking={isSpeaking}
+          accent={accent}
+          weak={weak || {}}
+          onToggleWeak={onToggleWeak}
+          markStudied={markStudied}
+        />
+      )}
+
       {/* ---------- ENTREVISTA ---------- */}
       {tab === 'interview' && (
         <div className="space-y-4 animate-fade">
@@ -215,6 +221,18 @@ export default function OralSimulator({
               rows={3}
               className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-accent resize-none"
             />
+            <button onClick={() => setShowModel((v) => !v)} className="mt-3 btn-ghost w-full text-xs">
+              {showModel ? 'Ocultar respuesta modelo' : 'Ver respuesta modelo para comparar'}
+            </button>
+            {showModel && challenges[current]?.model && (
+              <button
+                onClick={() => speak(challenges[current].model)}
+                className="mt-2 w-full text-left flex items-start gap-2 p-3 rounded-xl bg-accent/10 border border-accent/20 text-sm text-slate-100 animate-fade"
+              >
+                <Volume2 className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
+                <span>{challenges[current].model}</span>
+              </button>
+            )}
           </div>
         </div>
       )}

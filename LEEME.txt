@@ -1,4 +1,4 @@
-ENGLISH IN 4 DAYS - PASOS PARA PUBLICARLO (sin tu computadora prendida)
+ENGLISH IN 4 DAYS (v1.1) - PASOS PARA PUBLICARLO (sin tu computadora prendida)
 
 1) Descomprime este ZIP en tu PC. Sube TODO el contenido de la carpeta a tu repositorio de GitHub
    (incluida la carpeta oculta ".github"). Con VS Code: git add . / git commit / git push.
@@ -8,14 +8,15 @@ ENGLISH IN 4 DAYS - PASOS PARA PUBLICARLO (sin tu computadora prendida)
    A) NETLIFY (la más fácil)
       - app.netlify.com > Add new site > Import an existing project > GitHub > tu repo.
       - Build command: npm run build   |   Publish directory: dist   > Deploy.
-      - Te da un link HTTPS. Cada vez que hagas push se actualiza solo.
+      - Cada vez que hagas push se actualiza solo.
 
    B) GITHUB PAGES (ya viene configurado)
       - En tu repo: Settings > Pages > Source: "GitHub Actions".
       - Haz un push a la rama main. En la pestaña Actions verás cómo se publica.
       - Link: https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/
 
-3) En el celular: abre el link en Chrome (Android) o Safari (iPhone) >
-   "Añadir a pantalla de inicio". Funciona como app, incluso sin internet después de la primera vez.
+3) En el celular: abre el link en Chrome (Android) > menú > "Añadir a pantalla de inicio".
+   Después de abrirla una vez con internet, funciona como app.
+   Para evaluar tu pronunciación usa Chrome de Android (necesita internet).
 
 Para probar en tu PC (opcional): npm install  y luego  npm run dev
