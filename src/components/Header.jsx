@@ -79,12 +79,7 @@ export default function Header({
                 </button>
               )}
 
-              <button
-                onClick={() => setRate(rate === 1.0 ? 0.7 : 1.0)}
-                className="h-9 px-2.5 rounded-xl bg-white/5 text-xs font-bold text-slate-200 hover:bg-white/10"
-              >
-                {rate === 1.0 ? '1.0x' : '0.7x'}
-              </button>
+              
 
               <button
                 onClick={onOpenReading}
@@ -114,7 +109,26 @@ export default function Header({
           <div className="card w-full max-w-md space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold">Personalizar Apariencia</h2>
-              <button onClick={() => setOpenPrefs(false)} className="p-1.5 rounded-lg bg-white/5">
+              <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-bold text-slate-400">Velocidad de voz</p>
+                <span className="text-xs font-extrabold text-accent">{rate.toFixed(1)}x</span>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="1.5"
+                step="0.1"
+                value={rate}
+                onChange={(e) => setRate(parseFloat(e.target.value))}
+                className="w-full accent-emerald-500 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>0.5x</span><span>1.0x</span><span>1.5x</span>
+              </div>
+            </div>
+
+            <button onClick={() => setOpenPrefs(false)} className="p-1.5 rounded-lg bg-white/5">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -160,7 +174,7 @@ export default function Header({
             </div>
 
             <div>
-              <p className="text-xs font-bold text-slate-400 mb-2">Tama?o de letra</p>
+              <p className="text-xs font-bold text-slate-400 mb-2">Tamaño de letra</p>
               <div className="grid grid-cols-4 gap-2">
                 {[
                   ['sm', 'Pequeña'],
@@ -226,25 +240,18 @@ export default function Header({
               </div>
 
               <div>
-                <p className="text-xs font-bold text-slate-400 mb-2">Acento de voz</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    onClick={() => setAccent('en-US')}
-                    className={`py-2 rounded-xl text-xs font-bold border ${
-                      accent === 'en-US' ? 'border-accent bg-accent/10 text-accent' : 'border-white/10 bg-white/5'
-                    }`}
-                  >
-                    US
-                  </button>
-                  <button
-                    onClick={() => setAccent('en-GB')}
-                    className={`py-2 rounded-xl text-xs font-bold border ${
-                      accent === 'en-GB' ? 'border-accent bg-accent/10 text-accent' : 'border-white/10 bg-white/5'
-                    }`}
-                  >
-                    UK
-                  </button>
-                </div>
+                <p className="text-xs font-bold text-slate-400 mb-2">Voz Humana (IA)</p>
+                <select
+                  value={accent}
+                  onChange={(e) => setAccent(e.target.value)}
+                  className="w-full py-2 px-2.5 rounded-xl text-xs font-bold border border-white/10 bg-white/5 outline-none"
+                >
+                  <option value="en-US">[US] Andrew (Inglés US)</option>
+                  <option value="en-US-female">[US] Jenny (Inglés US)</option>
+                  <option value="en-GB">[UK] Sonia (Inglés UK)</option>
+                  <option value="es">[BO] Sofía (Español)</option>
+                  <option value="es-male">[MX] Jorge (Español)</option>
+                </select>
               </div>
             </div>
 

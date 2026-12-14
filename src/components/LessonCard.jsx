@@ -109,8 +109,9 @@ function VocabRow({ item, onSpeak, isDone, onToggleDone, isWeak, onToggleWeak })
         onClick={() => onToggleDone(`${item.en}|${item.es}`)}
         className="flex-1 text-left min-w-0"
       >
-        <p className="text-sm font-semibold text-slate-100 truncate">{item.en}</p>
-        <p className="text-xs text-slate-400 truncate">{item.es}</p>
+        <p className="text-sm font-semibold text-slate-100 whitespace-normal break-words">{item.en}</p>
+                        <p className="text-xs italic font-bold text-accent/90 mt-0.5">{item.phonetic || toPhonetic(item.en)}</p>
+        <p className="text-xs text-slate-400 whitespace-normal break-words">{item.es}</p>
       </button>
 
       <WeakStar active={isWeak} onClick={() => onToggleWeak(item)} label={item.en} />
@@ -157,7 +158,7 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-base font-extrabold text-slate-100">{name}</p>
-          <p className="text-xs text-slate-400 truncate">{use}</p>
+          <p className="text-xs text-slate-400 whitespace-normal break-words">{use}</p>
         </div>
         {isOpen ? (
           <ChevronUp className="w-5 h-5 text-slate-400 flex-shrink-0" />
@@ -267,6 +268,32 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
 // ============================================================
 //  Componente principal
 // ============================================================
+
+function toPhonetic(en) {
+  if (!en) return '';
+  let s = en.toLowerCase();
+  const rules = [
+    [/\bdoesn't\b/g, 'dasnt'], [/\bdon't\b/g, 'dont'], [/\bdidn't\b/g, 'didnt'],
+    [/\bisn't\b/g, 'isnt'], [/\baren't\b/g, 'arnt'], [/\bcan't\b/g, 'kant'],
+    [/\bwon't\b/g, 'uont'], [/\bwouldn't\b/g, 'udnt'], [/\bshouldn't\b/g, 'shudnt'],
+    [/\bi'm\b/g, 'aim'], [/\byou're\b/g, 'iur'], [/\bhe's\b/g, 'jis'],
+    [/\bshe's\b/g, 'shis'], [/\bit's\b/g, 'its'], [/\bwe're\b/g, 'uir'],
+    [/\bthey're\b/g, 'deir'], [/\bthe\b/g, 'da'], [/\bthis\b/g, 'dis'],
+    [/\bthat\b/g, 'dat'], [/\bthese\b/g, 'diis'], [/\bthose\b/g, 'dous'],
+    [/\bwith\b/g, 'uiz'], [/\bwhat\b/g, 'uat'], [/\bwhere\b/g, 'uer'],
+    [/\bwhen\b/g, 'uen'], [/\bwho\b/g, 'ju'], [/\bwhy\b/g, 'uai'],
+    [/\bhow\b/g, 'jau'], [/\bshe\b/g, 'shi'], [/\bhe\b/g, 'ji'],
+    [/\bwe\b/g, 'ui'], [/\bthey\b/g, 'dei'], [/\byou\b/g, 'iu'],
+    [/\bwork\b/g, 'uerk'], [/\bSunday\b/gi, 'sandei'], [/\bMonday\b/gi, 'mandei'],
+    [/tion\b/g, 'shon'], [/sion\b/g, 'shon'], [/ough/g, 'of'],
+    [/ee/g, 'ii'], [/oo/g, 'uu'], [/sh/g, 'sh'], [/ch/g, 'ch'],
+    [/ph/g, 'f'], [/qu/g, 'ku'], [/\bw/g, 'u'], [/\by(?=[aeiou])/g, 'i'],
+    [/\bh(?=[aeiou])/g, 'j'], [/j/g, 'y'], [/v/g, 'b']
+  ];
+  for (const [rx, rep] of rules) s = s.replace(rx, rep);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export default function LessonCard({ section, speak, speakSequence, done = {}, onToggle, weak = {}, onToggleWeak }) {
   const [openCards, setOpenCards] = useState({});
 

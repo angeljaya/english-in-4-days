@@ -5,7 +5,7 @@ export function splitSentences(text) {
 
 ﻿import { useState, useRef, useCallback } from 'react';
 
-const TTS_API = 'https://onrender.com';
+const TTS_API = 'https://english-voice-api.onrender.com/tts';
 
 export function useSpeech() {
   const [rate, setRate] = useState(1.0);
