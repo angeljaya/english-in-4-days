@@ -60,6 +60,8 @@ export default function WeakPoints({
 
   return (
     <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
+      <DailyReview weak={weak} speak={speak} />
+      <StudyHeatmaps />
       <div className="card p-4 animate-fade">
         <h2 className="text-lg font-extrabold text-slate-100">Mis Puntos Débiles</h2>
         <p className="text-xs text-slate-400 mt-1">
