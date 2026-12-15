@@ -1,3 +1,4 @@
+import BackupPanel from './components/BackupPanel';
 import AddWordModal from './components/AddWordModal';
 import { addStudySeconds } from './utils/analytics';
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -319,6 +320,7 @@ export default function App() {
         />
       )}
           <AddWordModal weakIds={Object.keys(weak)} onToggleWeak={toggleWeak} speak={speech.speak} />
+      <BackupPanel />
     </div>
   );
 }
