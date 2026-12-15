@@ -126,6 +126,11 @@ export default function App() {
     [markStudied]
   );
 
+    const addWeakAuto = useCallback((item) => {
+    if (!item?.en) return;
+    setWeak(prev => prev[item.en] ? prev : { ...prev, [item.en]: { en: item.en, es: item.es || 'Repaso de examen', day: item.day || 'Examen', addedAt: Date.now() } });
+  }, []);
+
   const resetProgress = () => {
     if (window.confirm('¿Borrar todo tu progreso de lecciones? (Tus puntos débiles y tu racha se conservan)')) setProgress({});
   };
@@ -256,6 +261,7 @@ export default function App() {
 
       {tab === 'oral' && (
         <OralSimulator
+            onAddWeak={addWeakAuto}
             difficulty={difficulty}
           key={sub || 'exam'}
           initialSub={sub || 'exam'}

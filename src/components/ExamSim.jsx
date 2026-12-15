@@ -6,7 +6,7 @@ import { EXAM_BANK, EXAM_ORDER } from '../data/examBank';
 
 const UNLOCK_KEY = 'e4d_unlocked_exams_v1';
 
-export default function ExamSim({ difficulty = 'basic' }) {
+export default function ExamSim({ difficulty = 'basic', onAddWeak }) {
   const [unlocked, setUnlocked] = useState(() => {
     try { return JSON.parse(localStorage.getItem(UNLOCK_KEY) || '["day1"]'); } catch { return ['day1']; }
   });
@@ -72,11 +72,18 @@ export default function ExamSim({ difficulty = 'basic' }) {
     const sListen = Math.round((lOk / exam.listening.length) * 25);
 
     let spSum = 0;
-    exam.speaking.forEach((q, i) => {
-      const tW = clean(q.target);
+    const speakBreakdown = exam.speaking.map((q, i) => {
+      const rawWords = q.target.split(/\s+/).filter(Boolean);
       const uW = clean(speakTexts[i]);
-      const ratio = tW.length ? tW.filter(w => uW.includes(w)).length / tW.length : 0;
-      spSum += ratio >= 0.65 ? 1 : ratio;
+      const wordsEval = rawWords.map(raw => {
+        const norm = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const ok = norm ? uW.includes(norm) : true;
+        return { word: raw, ok };
+      });
+      const okCount = wordsEval.filter(w => w.ok).length;
+      const ratio = wordsEval.length ? okCount / wordsEval.length : 0;
+      spSum += ratio >= 0.75 ? 1 : ratio;
+      return wordsEval;
     });
     const sSpeak = Math.round((spSum / exam.speaking.length) * 25);
 
@@ -93,6 +100,29 @@ export default function ExamSim({ difficulty = 'basic' }) {
     });
     const sWrite = Math.round((wPts / exam.writing.length) * 25);
 
+    const mistakes = [];
+    exam.listening.forEach((q, i) => {
+      if (listenAns[i] !== q.answer) {
+        mistakes.push({ skill: 'Listening', en: q.audio, es: q.prompt });
+        onAddWeak?.({ en: q.audio, es: `Listening · ${q.prompt}`, day: exam.title });
+      }
+    });
+    exam.speaking.forEach((q, i) => {
+      const okCnt = speakBreakdown[i].filter(w => w.ok).length;
+      if (okCnt / speakBreakdown[i].length < 0.75) {
+        mistakes.push({ skill: 'Speaking', en: q.target, es: q.prompt });
+        onAddWeak?.({ en: q.target, es: `Speaking · ${q.prompt}`, day: exam.title });
+      }
+    });
+    exam.reading.forEach((q, i) => {
+      if (readAns[i] !== q.answer) {
+        const correctOpt = q.options[q.answer];
+        mistakes.push({ skill: 'Reading', en: correctOpt, es: q.question });
+        onAddWeak?.({ en: correctOpt, es: `Reading · ${q.question}`, day: exam.title });
+      }
+    });
+    const scores = [{ n: 'Listening', v: sListen }, { n: 'Speaking', v: sSpeak }, { n: 'Reading', v: sRead }, { n: 'Writing', v: sWrite }];
+    const weakestSkill = scores.sort((a, b) => a.v - b.v)[0];
     const total = sListen + sSpeak + sRead + sWrite;
     const passed = total >= 80;
     recordExamAttempt({ dayId: activeId, score: total, passed });
@@ -104,7 +134,7 @@ export default function ExamSim({ difficulty = 'basic' }) {
         localStorage.setItem(UNLOCK_KEY, JSON.stringify(updated));
       }
     }
-    setResult({ total, passed, sListen, sSpeak, sRead, sWrite, lOk, rOk });
+    setResult({ total, passed, sListen, sSpeak, sRead, sWrite, lOk, rOk, speakBreakdown, mistakes, weakestSkill });
   };
 
   const cardStyle = { backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)', padding: 'var(--card-pad)' };
@@ -170,7 +200,16 @@ export default function ExamSim({ difficulty = 'basic' }) {
                 )}
               </div>
               <p style={{ backgroundColor: 'var(--bg-card)', color: 'var(--accent-color)' }} className="rounded-lg px-3 py-1.5 font-mono text-xs font-semibold">"{q.target}"</p>
-              <input type="text" value={speakTexts[i] || ''} onChange={e => setSpeakTexts(p => ({ ...p, [i]: e.target.value }))} placeholder="Transcripción (o escribe aquí)..." style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)' }} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
+              <input type="text" value={speakTexts[i] || ''} onChange={e => setSpeakTexts(p => ({ ...p, [i]: e.target.value }))} readOnly={micSupported} placeholder={micSupported ? "Pulsa 'Grabar' y pronuncia la frase en voz alta..." : "Tu navegador no soporta voz: escribe la frase aquí..."} style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)' }} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
+              {result?.speakBreakdown?.[i] && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {result.speakBreakdown[i].map((item, wi) => (
+                    <span key={wi} className={`rounded px-2 py-0.5 font-mono text-xs font-semibold ${item.ok ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 line-through'}`}>
+                      {item.ok ? '✓' : '✗'} {item.word}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -215,6 +254,13 @@ export default function ExamSim({ difficulty = 'basic' }) {
             <p style={{ color: 'var(--text-muted)' }} className="mt-1 text-xs">
               Listening: {result.sListen}/25 ({result.lOk}/3) · Speaking: {result.sSpeak}/25 · Reading: {result.sRead}/25 ({result.rOk}/2) · Writing: {result.sWrite}/25.
             </p>
+            {result.mistakes?.length > 0 && (
+              <div style={{ borderColor: 'var(--border-subtle)' }} className="mt-3 border-t pt-2.5 text-xs">
+                <p className="font-semibold">
+                  📌 Habilidad a reforzar: <span style={{ color: 'var(--accent-color)' }}>{result.weakestSkill.n} ({result.weakestSkill.v}/25)</span> · Se enviaron <strong>{result.mistakes.length}</strong> frase(s) a tu pestaña <strong>Débiles</strong> para repasar.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
