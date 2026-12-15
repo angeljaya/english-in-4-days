@@ -1,3 +1,5 @@
+import AddWordModal from './components/AddWordModal';
+import { addStudySeconds } from './utils/analytics';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Header from './components/Header';
 import DayTabs from './components/DayTabs';
@@ -42,6 +44,36 @@ function sectionCount(section, doneMap = {}) {
 }
 
 export default function App() {
+  const [difficulty, setDifficulty] = useState(() => {
+    try {
+      const v = localStorage.getItem('e4d_difficulty');
+      return ['basic', 'intermediate', 'advanced'].includes(v) ? v : 'basic';
+    } catch { return 'basic'; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('e4d_difficulty', difficulty); } catch {}
+  }, [difficulty]);
+
+  useEffect(() => {
+    let lastActivity = Date.now();
+    const markActive = () => { lastActivity = Date.now(); };
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    events.forEach(ev => window.addEventListener(ev, markActive, { passive: true }));
+
+    const timer = setInterval(() => {
+      const isVisible = document.visibilityState === 'visible';
+      const isActive = Date.now() - lastActivity < 120000;
+      if (isVisible && isActive) {
+        addStudySeconds(5);
+      }
+    }, 5000);
+
+    return () => {
+      clearInterval(timer);
+      events.forEach(ev => window.removeEventListener(ev, markActive));
+    };
+  }, []);
+
   // nav = pestaña activa + sub-pestaña opcional (p. ej. oral → exam)
   const [nav, setNav] = useState({ tab: 'home', sub: undefined });
   const [progress, setProgress] = useState(() => load(PROGRESS_KEY, {}));
@@ -140,6 +172,24 @@ export default function App() {
           onStop={speech.stop}
           onOpenReading={() => setReading(true)}
         />
+      <div style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)', color: 'var(--text-main)' }} className="border-b px-4 py-2 transition-colors">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs">
+          <span style={{ color: 'var(--text-muted)' }} className="font-medium">Nivel de práctica y examen:</span>
+          <div style={{ backgroundColor: 'var(--surface-soft)', borderColor: 'var(--border-subtle)' }} className="inline-flex rounded-lg border p-0.5">
+            {[{ id: 'basic', label: 'Básico' }, { id: 'intermediate', label: 'Intermedio' }, { id: 'advanced', label: 'Avanzado' }].map(lvl => (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => setDifficulty(lvl.id)}
+                style={difficulty === lvl.id ? { backgroundColor: 'var(--accent-color)', color: '#fff' } : { color: 'var(--text-muted)' }}
+                className="rounded-md px-3 py-1 font-semibold transition"
+              >
+                {lvl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
         <DayTabs
           activeDay={tab}
           setActiveDay={(t) => go(t)}
@@ -164,23 +214,23 @@ export default function App() {
 
       {currentDay && (
         <main className="max-w-2xl mx-auto px-4 py-4 space-y-5">
-          <div className="card p-4">
-            <h2 className="text-lg font-extrabold text-slate-100">{currentDay.title}</h2>
-            <p className="text-xs text-slate-400 mt-1">{currentDay.description}</p>
+          <div style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }} className="rounded-2xl border p-4">
+            <h2 style={{ color: 'var(--text-main)' }} className="text-lg font-extrabold">{currentDay.title}</h2>
+            <p style={{ color: 'var(--text-muted)' }} className="text-xs mt-1">{currentDay.description}</p>
             <div className="mt-3 flex items-center gap-2">
-              <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
+              <div style={{ backgroundColor: 'var(--border-subtle)' }} className="flex-1 h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-accent to-info transition-all"
-                  style={{ width: `${dayProgress[currentDay.id] || 0}%` }}
+                  className="h-full transition-all"
+                  style={{ width: `${dayProgress[currentDay.id] || 0}%`, backgroundColor: 'var(--accent-color)' }}
                 />
               </div>
-              <span className="text-xs font-bold text-accent">{dayProgress[currentDay.id] || 0}%</span>
+              <span style={{ color: 'var(--accent-color)' }} className="text-xs font-bold">{dayProgress[currentDay.id] || 0}%</span>
             </div>
           </div>
 
           {currentDay.blocks.map((block) => (
             <div key={block.id} className="space-y-3">
-              <h3 className="text-xs font-bold text-info px-1">{block.title}</h3>
+              <h3 style={{ color: 'var(--accent-color)' }} className="text-xs font-bold px-1">{block.title}</h3>
               {block.sections.map((section) => {
                 const key = `${currentDay.id}-${section.id}`;
                 return (
@@ -198,7 +248,7 @@ export default function App() {
             </div>
           ))}
 
-          <button onClick={resetProgress} className="btn-ghost w-full text-xs">
+          <button onClick={resetProgress} style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }} className="w-full rounded-xl border py-2 text-xs">
             Reiniciar mi progreso
           </button>
         </main>
@@ -206,6 +256,7 @@ export default function App() {
 
       {tab === 'oral' && (
         <OralSimulator
+            difficulty={difficulty}
           key={sub || 'exam'}
           initialSub={sub || 'exam'}
           {...common}
@@ -225,6 +276,7 @@ export default function App() {
 
       {tab === 'practice' && (
         <Practice
+          difficulty={difficulty}
           key={sub || 'cloze'}
           initialSub={sub || 'cloze'}
           speak={speech.speak}
@@ -260,6 +312,7 @@ export default function App() {
           weak={weak}
         />
       )}
+          <AddWordModal weakIds={Object.keys(weak)} onToggleWeak={toggleWeak} speak={speech.speak} />
     </div>
   );
 }

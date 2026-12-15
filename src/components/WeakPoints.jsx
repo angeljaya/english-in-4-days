@@ -1,3 +1,4 @@
+import StudyHeatmaps from './StudyHeatmaps';
 import { useState, useMemo } from 'react';
 import { Volume2, Star, Shuffle, PlayCircle, Mic, Trash2, Eye, EyeOff, Square } from 'lucide-react';
 
@@ -34,6 +35,7 @@ export default function WeakPoints({
   if (items.length === 0) {
     return (
       <main className="max-w-2xl mx-auto px-4 py-6">
+      <StudyHeatmaps />
         <div className="card p-6 text-center animate-fade">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-warn/15 text-warn grid place-items-center">
             <Star className="w-6 h-6" />

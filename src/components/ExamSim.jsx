@@ -1,292 +1,223 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Volume2, Mic, Eye, Timer, RotateCcw, Star, Check, X, Play } from 'lucide-react';
-import { getAllChallenges } from '../data/challenges';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSpeech } from '../hooks/useSpeech';
 import { useRecognition } from '../hooks/useRecognition';
+import { recordExamAttempt } from '../utils/analytics';
+import { EXAM_BANK, EXAM_ORDER } from '../data/examBank';
 
-const shuffle = (arr) => {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
+const UNLOCK_KEY = 'e4d_unlocked_exams_v1';
 
-const Choice = ({ options, value, onChange }) => (
-  <div className="flex gap-1 bg-white/5 p-1 rounded-xl">
-    {options.map((o) => (
-      <button
-        key={o}
-        onClick={() => onChange(o)}
-        className={`flex-1 h-9 rounded-lg text-xs font-bold transition ${
-          value === o ? 'bg-accent text-slate-900' : 'text-slate-300 hover:bg-white/5'
-        }`}
-      >
-        {o}
-      </button>
-    ))}
-  </div>
-);
+export default function ExamSim({ difficulty = 'basic' }) {
+  const [unlocked, setUnlocked] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(UNLOCK_KEY) || '["day1"]'); } catch { return ['day1']; }
+  });
+  const [activeId, setActiveId] = useState('day1');
+  const [listenAns, setListenAns] = useState({});
+  const [speakTexts, setSpeakTexts] = useState({});
+  const [activeMicIdx, setActiveMicIdx] = useState(null);
+  const [readAns, setReadAns] = useState({});
+  const [writeTexts, setWriteTexts] = useState({});
+  const [result, setResult] = useState(null);
+  const [warn, setWarn] = useState('');
+  const staleRef = useRef('');
+  const sigRef = useRef('');
 
-export default function ExamSim({ speak, stopSpeech, isSpeaking, accent, weak, onToggleWeak, markStudied }) {
-  const all = useMemo(() => getAllChallenges(), []);
-  const rec = useRecognition(accent || 'en-US');
+  const { speak, stop: stopSpeech, isSpeaking: speaking } = useSpeech();
+  const { listening: micOn, transcript, start: startMic, stop: stopMic, supported: micSupported } = useRecognition();
 
-  const [count, setCount] = useState(5);
-  const [secs, setSecs] = useState(15);
-  const [phase, setPhase] = useState('setup'); // setup | asking | answering | reveal | done
-  const [qs, setQs] = useState([]);
-  const [i, setI] = useState(0);
-  const [left, setLeft] = useState(15);
-  const [showText, setShowText] = useState(false);
-  const [heard, setHeard] = useState('');
-  const [results, setResults] = useState([]);
-  const wasSpeaking = useRef(false);
-  const timerRef = useRef(null);
-  const heardRef = useRef('');
+  useEffect(() => {
+    if (transcript && activeMicIdx !== null && transcript !== staleRef.current) setSpeakTexts(prev => ({ ...prev, [activeMicIdx]: transcript }));
+  }, [transcript, activeMicIdx]);
 
-  const q = qs[i];
+  const resetAll = () => {
+    stopSpeech();
+    if (micOn) stopMic();
+    staleRef.current = transcript;
+    sigRef.current = '';
+    setListenAns({}); setSpeakTexts({}); setReadAns({}); setWriteTexts({}); setResult(null); setActiveMicIdx(null); setWarn('');
+  };
+  useEffect(() => () => { stopSpeech(); }, []);
 
-  const begin = () => {
-    setQs(shuffle(all).slice(0, count));
-    setI(0);
-    setResults([]);
-    ask();
+  const baseExam = EXAM_BANK[activeId];
+    useEffect(() => { resetAll(); }, [difficulty]);
+
+  const exam = {
+    title: baseExam.title,
+    ...(baseExam.levels?.[difficulty] || baseExam)
+  };
+  const selectExam = (id) => {
+    if (!unlocked.includes(id)) return;
+    setActiveId(id); resetAll();
+  };
+  const handleMic = (idx) => {
+    if (micOn && activeMicIdx === idx) { stopMic(); return; }
+    const wasOn = micOn;
+    if (wasOn) stopMic();
+    staleRef.current = transcript;
+    setActiveMicIdx(idx);
+    setTimeout(() => startMic(), wasOn ? 300 : 0);
   };
 
-  function ask() {
-    setShowText(false);
-    setHeard('');
-    heardRef.current = '';
-    setPhase('asking');
-    wasSpeaking.current = false;
-  }
+  const evaluateExam = () => {
+    const filled = (o) => Object.values(o).filter(v => String(v ?? '').trim() !== '').length;
+    const answered = filled(listenAns) + filled(readAns) + filled(speakTexts) + filled(writeTexts);
+    if (!answered) { setWarn('Responde al menos una pregunta antes de calificar.'); return; }
+    const sig = JSON.stringify([activeId, difficulty, listenAns, speakTexts, readAns, writeTexts]);
+    if (sigRef.current === sig) return;
+    sigRef.current = sig;
+    setWarn('');
+    stopSpeech();
+    if (micOn) stopMic();
+    const clean = (s) => (s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+    const lOk = exam.listening.filter((q, i) => listenAns[i] === q.answer).length;
+    const sListen = Math.round((lOk / exam.listening.length) * 25);
 
-  // Dice la pregunta en voz alta al entrar en "asking"
-  useEffect(() => {
-    if (phase !== 'asking' || !q) return;
-    speak(q.text);
-    // Si el navegador no tiene voz, pasamos solos a "answering" tras unos segundos
-    const t = setTimeout(() => {
-      if (!wasSpeaking.current) startAnswering();
-    }, 3500);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, i, qs]);
+    let spSum = 0;
+    exam.speaking.forEach((q, i) => {
+      const tW = clean(q.target);
+      const uW = clean(speakTexts[i]);
+      const ratio = tW.length ? tW.filter(w => uW.includes(w)).length / tW.length : 0;
+      spSum += ratio >= 0.65 ? 1 : ratio;
+    });
+    const sSpeak = Math.round((spSum / exam.speaking.length) * 25);
 
-  useEffect(() => {
-    if (isSpeaking) wasSpeaking.current = true;
-    if (phase === 'asking' && wasSpeaking.current && !isSpeaking) startAnswering();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSpeaking]);
+    const rOk = exam.reading.filter((q, i) => readAns[i] === q.answer).length;
+    const sRead = Math.round((rOk / exam.reading.length) * 25);
 
-  const finishAnswer = useCallback(() => {
-    clearInterval(timerRef.current);
-    rec.stop();
-    setPhase('reveal');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const bonus = difficulty === 'advanced' ? 4 : difficulty === 'intermediate' ? 2 : 0;
+    let wPts = 0;
+    exam.writing.forEach((q, i) => {
+      const txt = (writeTexts[i] || '').trim();
+      if (txt.split(/\s+/).filter(Boolean).length >= q.minWords + bonus) wPts += 0.4;
+      if (q.requiredRegex.test(txt)) wPts += 0.4;
+      if (/[.!?]$/.test(txt)) wPts += 0.2;
+    });
+    const sWrite = Math.round((wPts / exam.writing.length) * 25);
 
-  function startAnswering() {
-    setPhase('answering');
-    setLeft(secs);
-    clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setLeft((l) => {
-        if (l <= 1) {
-          clearInterval(timerRef.current);
-          return 0;
-        }
-        return l - 1;
-      });
-    }, 1000);
-    if (rec.supported) {
-      rec.start((text) => {
-        heardRef.current = text;
-        setHeard(text);
-      });
+    const total = sListen + sSpeak + sRead + sWrite;
+    const passed = total >= 80;
+    recordExamAttempt({ dayId: activeId, score: total, passed });
+    if (passed) {
+      const nextId = EXAM_ORDER[EXAM_ORDER.indexOf(activeId) + 1];
+      if (nextId && !unlocked.includes(nextId)) {
+        const updated = [...unlocked, nextId];
+        setUnlocked(updated);
+        localStorage.setItem(UNLOCK_KEY, JSON.stringify(updated));
+      }
     }
-  }
-
-  useEffect(() => {
-    if (phase === 'answering' && left === 0) finishAnswer();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left, phase]);
-
-  useEffect(
-    () => () => {
-      clearInterval(timerRef.current);
-      rec.cancel();
-      stopSpeech?.();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  const rate = (ok) => {
-    markStudied?.();
-    setResults((r) => [...r, { q, ok, heard: heardRef.current }]);
-    if (!ok && !weak[q.text]) onToggleWeak({ en: q.text, es: `Pregunta · ${q.card}` });
-    if (i + 1 >= qs.length) {
-      setPhase('done');
-    } else {
-      setI(i + 1);
-      ask();
-    }
+    setResult({ total, passed, sListen, sSpeak, sRead, sWrite, lOk, rOk });
   };
 
-  // ---------- Pantallas ----------
-  if (phase === 'setup') {
-    return (
-      <div className="space-y-4 animate-fade">
-        <div className="card p-4">
-          <h3 className="text-base font-extrabold text-slate-100">Examen oral simulado</h3>
-          <p className="text-sm text-slate-400 mt-1 leading-relaxed">
-            La app te hace preguntas al azar <b>en voz alta</b>, sin mostrarte el texto. Tienes unos segundos para
-            responder hablando y después ves una respuesta modelo para comparar.
-          </p>
-          <p className="text-[11px] font-bold text-info mt-4 mb-1">Número de preguntas</p>
-          <Choice options={[3, 5, 10]} value={count} onChange={setCount} />
-          <p className="text-[11px] font-bold text-info mt-3 mb-1">Segundos para responder</p>
-          <Choice options={[15, 30, 45]} value={secs} onChange={setSecs} />
-          <button onClick={begin} className="btn-primary w-full mt-4 flex items-center justify-center gap-2">
-            <Play className="w-4 h-4" /> Empezar examen
-          </button>
-          {!rec.supported && (
-            <p className="text-[11px] text-slate-500 mt-3">
-              Tu navegador no puede transcribir lo que dices (funciona en Chrome de Android). Igual puedes
-              practicar: respondes en voz alta y comparas con el modelo.
-            </p>
-          )}
+  const cardStyle = { backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)', padding: 'var(--card-pad)' };
+  const boxStyle = { backgroundColor: 'var(--surface-soft)', borderColor: 'var(--border-subtle)' };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 p-4">
+      <div style={cardStyle} className="rounded-2xl border shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold">Exámenes Integrales (10 Reactivos · 4 Habilidades)</h2>
+          <span style={{ color: 'var(--text-muted)' }} className="text-xs">Aprueba con ≥ 80% para desbloquear el siguiente</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {EXAM_ORDER.map((id, i) => {
+            const isOpen = unlocked.includes(id);
+            const active = activeId === id;
+            return (
+              <button key={id} type="button" disabled={!isOpen} onClick={() => selectExam(id)}
+                style={active ? { backgroundColor: 'var(--accent-color)', color: '#fff', borderColor: 'var(--accent-color)' } : isOpen ? { backgroundColor: 'var(--surface-soft)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)' } : { backgroundColor: 'var(--surface-soft)', color: 'var(--text-muted)', borderColor: 'var(--border-subtle)', opacity: 0.45 }}
+                className="rounded-xl border px-3 py-2 text-xs font-semibold transition">
+                {isOpen ? '🔓' : '🔒'} {id === 'final' ? 'Examen Final' : `Día ${i + 1}`}
+              </button>
+            );
+          })}
         </div>
       </div>
-    );
-  }
 
-  if (phase === 'done') {
-    const good = results.filter((r) => r.ok).length;
-    return (
-      <div className="space-y-4 animate-fade">
-        <div className="card p-5 text-center">
-          <p className="text-4xl font-extrabold text-slate-100">
-            {good}/{results.length}
-          </p>
-          <p className="text-sm text-slate-400 mt-1">
-            {good === results.length
-              ? '¡Perfecto! Estás lista/o para el examen.'
-              : 'Las preguntas que marcaste "Repasar" se agregaron a Mis Puntos Débiles.'}
-          </p>
+      <div style={cardStyle} className="space-y-5 rounded-2xl border shadow-sm">
+        <div style={{ borderColor: 'var(--border-subtle)' }} className="flex items-center justify-between border-b pb-3">
+          <h3 style={{ color: 'var(--accent-color)' }} className="text-base font-bold">{exam.title}</h3>
+          <span style={{ color: 'var(--text-muted)' }} className="text-xs uppercase">Nivel: <strong>{difficulty}</strong></span>
         </div>
-        <div className="space-y-2">
-          {results.map((r, k) => (
-            <div key={k} className="card p-3 flex gap-3">
-              <div className={`w-7 h-7 rounded-lg grid place-items-center flex-shrink-0 ${r.ok ? 'bg-accent/20 text-accent' : 'bg-danger/20 text-danger'}`}>
-                {r.ok ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
+        <div style={boxStyle} className="space-y-3 rounded-xl border p-4">
+          <span style={{ color: 'var(--accent-color)' }} className="text-xs font-bold uppercase">1. Listening · 3 Audios (25%)</span>
+          {exam.listening.map((q, i) => (
+            <div key={i} style={{ borderColor: 'var(--border-subtle)' }} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">{q.prompt}</p>
+                <button type="button" onClick={() => speak(q.audio, difficulty === 'advanced' ? 1.1 : 0.9)} style={{ backgroundColor: 'var(--accent-color)', color: '#fff' }} className="rounded-lg px-3 py-1 text-xs font-semibold">
+                  {speaking ? '🔊...' : '▶ Escuchar'}
+                </button>
               </div>
-              <div className="min-w-0">
-                <p className="text-sm text-slate-100">{r.q.text}</p>
-                <p className="text-xs text-slate-400 mt-1">Modelo: {r.q.model}</p>
-              </div>
+              {q.options.map((opt, oi) => (
+                <label key={oi} style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }} className="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs">
+                  <input type="radio" name={`l_${i}`} checked={listenAns[i] === oi} onChange={() => setListenAns(p => ({ ...p, [i]: oi }))} />
+                  <span>{opt}</span>
+                </label>
+              ))}
             </div>
           ))}
         </div>
-        <button onClick={() => setPhase('setup')} className="btn-primary w-full flex items-center justify-center gap-2">
-          <RotateCcw className="w-4 h-4" /> Otro examen
-        </button>
-      </div>
-    );
-  }
 
-  // asking | answering | reveal
-  return (
-    <div className="space-y-4 animate-fade">
-      <div className="flex items-center justify-between px-1">
-        <p className="text-xs font-bold text-info">
-          Pregunta {i + 1} de {qs.length}
-        </p>
-        <button onClick={() => { clearInterval(timerRef.current); rec.cancel(); stopSpeech?.(); setPhase('setup'); }} className="text-xs text-slate-400">
-          Salir
-        </button>
-      </div>
-
-      <div className="card p-5 text-center">
-        {phase === 'asking' && (
-          <>
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-info/15 text-info grid place-items-center">
-              <Volume2 className="w-7 h-7" />
-            </div>
-            <p className="mt-3 text-sm text-slate-300">Escucha la pregunta…</p>
-            <button onClick={() => speak(q.text)} className="mt-3 btn-ghost text-xs">Repetir</button>
-            <button onClick={startAnswering} className="mt-2 btn-ghost text-xs w-full">Ya la entendí · responder</button>
-          </>
-        )}
-
-        {phase === 'answering' && (
-          <>
-            <div className="relative w-28 h-28 mx-auto">
-              <svg viewBox="0 0 100 100" className="w-28 h-28 -rotate-90">
-                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
-                <circle
-                  cx="50" cy="50" r="44" fill="none" stroke="#22c55e" strokeWidth="8" strokeLinecap="round"
-                  strokeDasharray={2 * Math.PI * 44}
-                  strokeDashoffset={2 * Math.PI * 44 * (1 - left / secs)}
-                  style={{ transition: 'stroke-dashoffset 1s linear' }}
-                />
-              </svg>
-              <span className="absolute inset-0 grid place-items-center text-3xl font-extrabold text-slate-100">{left}</span>
-            </div>
-            <p className="mt-3 text-sm font-semibold text-accent flex items-center justify-center gap-1.5">
-              <Mic className="w-4 h-4" /> ¡Responde en voz alta ahora!
-            </p>
-            {rec.transcript && <p className="mt-2 text-xs text-slate-400">“{rec.transcript}”</p>}
-            <button onClick={finishAnswer} className="mt-4 btn-primary w-full">Terminé</button>
-          </>
-        )}
-
-        {phase === 'reveal' && (
-          <div className="text-left space-y-3">
-            <div>
-              <p className="text-[11px] font-bold text-info mb-1">Pregunta · {q.card}</p>
-              <p className="text-base font-semibold text-slate-100">{q.text}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-              <p className="text-[11px] font-bold text-slate-400 mb-1">Lo que entendí de tu respuesta</p>
-              <p className="text-sm text-slate-200">
-                {heard || (rec.supported ? 'No se alcanzó a transcribir nada.' : 'Tu navegador no transcribe. Compara de memoria.')}
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-accent/10 border border-accent/20">
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-[11px] font-bold text-accent">Respuesta modelo</p>
-                <button onClick={() => speak(q.model)} className="w-8 h-8 grid place-items-center rounded-lg bg-accent/15 text-accent" aria-label="Escuchar modelo">
-                  <Volume2 className="w-4 h-4" />
-                </button>
+        <div style={boxStyle} className="space-y-3 rounded-xl border p-4">
+          <span style={{ color: 'var(--accent-color)' }} className="text-xs font-bold uppercase">2. Speaking · 3 Pronunciaciones (25%)</span>
+          {exam.speaking.map((q, i) => (
+            <div key={i} style={{ borderColor: 'var(--border-subtle)' }} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
+              <div className="flex items-center justify-between">
+                <p style={{ color: 'var(--text-muted)' }} className="text-xs font-semibold">{q.prompt}</p>
+                {micSupported && (
+                  <button type="button" onClick={() => handleMic(i)} style={{ backgroundColor: micOn && activeMicIdx === i ? '#e11d48' : 'var(--accent-color)', color: '#fff' }} className="rounded-lg px-2.5 py-1 text-xs font-semibold">
+                    {micOn && activeMicIdx === i ? '⏹ Detener' : '🎤 Grabar'}
+                  </button>
+                )}
               </div>
-              <p className="text-sm text-slate-100">{q.model}</p>
-              <p className="text-[11px] text-slate-500 mt-2 font-mono">{q.formula}</p>
+              <p style={{ backgroundColor: 'var(--bg-card)', color: 'var(--accent-color)' }} className="rounded-lg px-3 py-1.5 font-mono text-xs font-semibold">"{q.target}"</p>
+              <input type="text" value={speakTexts[i] || ''} onChange={e => setSpeakTexts(p => ({ ...p, [i]: e.target.value }))} placeholder="Transcripción (o escribe aquí)..." style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)' }} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
             </div>
-            <p className="text-sm text-slate-300">¿Tu respuesta usó bien la estructura?</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => rate(true)} className="btn bg-accent text-slate-900 text-sm flex items-center justify-center gap-1.5">
-                <Check className="w-4 h-4" /> Bien
-              </button>
-              <button onClick={() => rate(false)} className="btn bg-warn text-slate-900 text-sm flex items-center justify-center gap-1.5">
-                <Star className="w-4 h-4" /> Repasar
-              </button>
+          ))}
+        </div>
+
+        <div style={boxStyle} className="space-y-3 rounded-xl border p-4">
+          <span style={{ color: 'var(--accent-color)' }} className="text-xs font-bold uppercase">3. Reading · 2 Comprensiones (25%)</span>
+          {exam.reading.map((q, i) => (
+            <div key={i} style={{ borderColor: 'var(--border-subtle)' }} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
+              <p style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent-color)' }} className="rounded-lg border-l-4 p-3 text-xs italic">{q.passage}</p>
+              <p className="text-sm font-medium">{q.question}</p>
+              {q.options.map((opt, oi) => (
+                <label key={oi} style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }} className="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs">
+                  <input type="radio" name={`r_${i}`} checked={readAns[i] === oi} onChange={() => setReadAns(p => ({ ...p, [i]: oi }))} />
+                  <span>{opt}</span>
+                </label>
+              ))}
             </div>
+          ))}
+        </div>
+
+        <div style={boxStyle} className="space-y-3 rounded-xl border p-4">
+          <span style={{ color: 'var(--accent-color)' }} className="text-xs font-bold uppercase">4. Writing · 2 Redacciones (25%)</span>
+          {exam.writing.map((q, i) => (
+            <div key={i} style={{ borderColor: 'var(--border-subtle)' }} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
+              <p className="text-sm">{q.prompt}</p>
+              <textarea rows={2} value={writeTexts[i] || ''} onChange={e => setWriteTexts(p => ({ ...p, [i]: e.target.value }))} placeholder="Escribe en inglés con estructura completa y punto final..." style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderColor: 'var(--border-subtle)' }} className="w-full rounded-lg border p-2 text-xs" />
+            </div>
+          ))}
+        </div>
+
+        <button type="button" onClick={evaluateExam} style={{ backgroundColor: 'var(--accent-color)', color: '#fff' }} className="w-full rounded-xl py-3 text-sm font-bold shadow hover:opacity-90">
+          Calificar Examen (10 Reactivos)
+        </button>
+        {warn && <p style={{ color: 'var(--text-muted)' }} className="text-center text-xs">{warn}</p>}
+
+        {result && (
+          <div style={{ backgroundColor: 'var(--surface-soft)', borderColor: result.passed ? 'var(--accent-color)' : '#f43f5e' }} className="rounded-xl border-2 p-4">
+            <div className="flex items-center justify-between text-base font-bold">
+              <span>{result.passed ? '🎉 ¡Examen Aprobado! Siguiente desbloqueado' : '⚠️ Mínimo 80% requerido'}</span>
+              <span style={{ color: 'var(--accent-color)' }}>{result.total}%</span>
+            </div>
+            <p style={{ color: 'var(--text-muted)' }} className="mt-1 text-xs">
+              Listening: {result.sListen}/25 ({result.lOk}/3) · Speaking: {result.sSpeak}/25 · Reading: {result.sRead}/25 ({result.rOk}/2) · Writing: {result.sWrite}/25.
+            </p>
           </div>
         )}
       </div>
-
-      {phase !== 'reveal' && (
-        <button onClick={() => setShowText((s) => !s)} className="btn-ghost w-full text-xs flex items-center justify-center gap-2">
-          <Eye className="w-4 h-4" /> {showText ? 'Ocultar texto' : 'Mostrar el texto de la pregunta'}
-        </button>
-      )}
-      {showText && phase !== 'reveal' && <p className="text-center text-sm text-slate-300 px-4">{q.text}</p>}
-      <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1">
-        <Timer className="w-3 h-3" /> {secs} segundos para responder
-      </p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ const TABS = [
   { id: 'free', label: 'Práctica libre', icon: Mic },
 ];
 
-export default function OralSimulator({
+export default function OralSimulator({ difficulty = 'basic', 
   initialSub = 'exam',
   accent,
   weak,
@@ -156,6 +156,7 @@ export default function OralSimulator({
 
       {tab === 'exam' && (
         <ExamSim
+            difficulty={difficulty}
           speak={speak}
           stopSpeech={stopSpeech}
           isSpeaking={isSpeaking}
