@@ -129,8 +129,8 @@ export default function Header({
       </header>
 
       {openPrefs && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-fade">
-          <div className="card w-full max-w-md space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 pb-20 sm:pb-4 animate-fade">
+          <div className="card w-full max-w-md space-y-5 pb-6 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold">Personalizar Apariencia</h2>
               <button onClick={() => setOpenPrefs(false)} aria-label="Cerrar" className="p-1.5 rounded-lg bg-white/5">
