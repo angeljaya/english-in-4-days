@@ -8,12 +8,14 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      devOptions: { enabled: false },
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'English in 4 Days',
-        short_name: 'English 4D',
-        description: 'Habla, entiende y expón en inglés en 4 días.',
+        name: 'SEVENGLISH',
+        short_name: 'SEVENGLISH',
+        description: 'Habla, entiende y expón en inglés: 7 días de inmersión.',
         lang: 'es',
         start_url: './',
         scope: './',
@@ -28,8 +30,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

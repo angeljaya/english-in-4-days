@@ -1,22 +1,23 @@
-ENGLISH IN 4 DAYS (v1.1) - PASOS PARA PUBLICARLO (sin tu computadora prendida)
+SEVENGLISH - 7 días de inmersión en inglés
 
-1) Descomprime este ZIP en tu PC. Sube TODO el contenido de la carpeta a tu repositorio de GitHub
-   (incluida la carpeta oculta ".github"). Con VS Code: git add . / git commit / git push.
+PROBAR EN TU COMPUTADORA
+1. Descomprime el .zip.
+2. Abre la carpeta "sevenglish" en Visual Studio Code.
+3. Menú Terminal > Nueva terminal.
+4. Escribe:  npm install     (espera a que termine)
+5. Escribe:  npm run dev
+6. Abre en el navegador la dirección que aparece (http://localhost:5173).
 
-2) Elige UNA forma de ponerlo en línea:
+PUBLICAR EN NETLIFY O GITHUB
+Sube el contenido de la carpeta (sin node_modules ni dist).
+La carpeta .github es necesaria para GitHub Pages y a veces se oculta al arrastrar:
+revisa que se haya subido.
 
-   A) NETLIFY (la más fácil)
-      - app.netlify.com > Add new site > Import an existing project > GitHub > tu repo.
-      - Build command: npm run build   |   Publish directory: dist   > Deploy.
-      - Cada vez que hagas push se actualiza solo.
+EN EL CELULAR
+Si sigue la versión vieja, cierra todas las pestañas de la app y ábrela de nuevo.
+Desde ahora aparecerá un aviso "Hay una versión nueva".
+No borres los datos del navegador: ahí vive tu progreso.
 
-   B) GITHUB PAGES (ya viene configurado)
-      - En tu repo: Settings > Pages > Source: "GitHub Actions".
-      - Haz un push a la rama main. En la pestaña Actions verás cómo se publica.
-      - Link: https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/
-
-3) En el celular: abre el link en Chrome (Android) > menú > "Añadir a pantalla de inicio".
-   Después de abrirla una vez con internet, funciona como app.
-   Para evaluar tu pronunciación usa Chrome de Android (necesita internet).
-
-Para probar en tu PC (opcional): npm install  y luego  npm run dev
+EN LA COMPUTADORA (atajos)
+- Alt + 1 a 5: cambiar de sección.  Alt + F: Modo Concentración.  Esc: salir.
+- Calentamiento y Repaso: Espacio muestra la respuesta, 1 y 2 califican.
