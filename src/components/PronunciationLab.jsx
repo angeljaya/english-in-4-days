@@ -1,7 +1,12 @@
 import { useState, useMemo } from 'react';
 import { Mic, Square, Volume2, Shuffle, ArrowRight, AlertCircle } from 'lucide-react';
 import { useRecognition } from '../hooks/useRecognition';
-import { compareSpeech } from '../utils/diff';
+import { analyzeSpeech } from '../utils/diff';
+import { logError } from '../utils/analytics';
+import { trackMission } from '../utils/habit';
+import { useNoMic } from '../utils/noMic';
+import CoachPanel from './CoachPanel';
+import Drills from './Drills';
 import { days } from '../data/studyData';
 import { getAllCards } from '../data/challenges';
 
@@ -35,7 +40,16 @@ const pick = (arr, not) => {
   return x;
 };
 
-export default function PronunciationLab({ speak, accent, weak, markStudied, stopSpeech }) {
+export default function PronunciationLab(props) {
+  const noMic = useNoMic();
+  return (
+    <div className="space-y-4">
+      {noMic ? <Drills {...props} /> : <Lab {...props} />}
+    </div>
+  );
+}
+
+function Lab({ speak, accent, weak, markStudied, stopSpeech }) {
   const rec = useRecognition(accent || 'en-US');
   const pool = useMemo(buildPhrasePool, []);
   const weakList = useMemo(() => Object.values(weak || {}), [weak]);
@@ -65,9 +79,12 @@ export default function PronunciationLab({ speak, accent, weak, markStudied, sto
     if (!target) return;
     stopSpeech?.();
     setResult(null);
-    rec.start((heard) => {
+    rec.start((heard, meta) => {
       if (!heard) return;
-      setResult(compareSpeech(target, heard));
+      const analysis = analyzeSpeech(target, heard, meta);
+      setResult(analysis);
+      trackMission('speak');
+      if (analysis.score < 80) logError('pronunciation', target, source === 'custom' ? '' : phrase?.es);
       markStudied?.();
     });
   };
@@ -190,6 +207,7 @@ export default function PronunciationLab({ speak, accent, weak, markStudied, sto
             <p className="mt-2 text-xs text-slate-500">
               Entendí: <span className="text-slate-300">“{result.heard}”</span>
             </p>
+            <div className="mt-3"><CoachPanel result={result} /></div>
             <p className="mt-2 text-[11px] text-slate-500 leading-relaxed">
               Es una guía: el navegador a veces corrige o confunde palabras parecidas. Si una palabra sale en
               rojo, escúchala en el modelo y repítela.

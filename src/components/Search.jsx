@@ -8,7 +8,7 @@ export default function Search({ speak, weak, onToggleWeak, onGo }) {
   const results = useMemo(() => searchIndex(index, q), [index, q]);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-4 space-y-3">
+    <div className="space-y-3">
       <div className="card p-2 flex items-center gap-2">
         <SearchIcon className="w-5 h-5 text-slate-400 ml-2 flex-shrink-0" />
         <input

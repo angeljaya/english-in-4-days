@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { Volume2, ArrowRight, RotateCcw, Trophy } from 'lucide-react';
 import { getAllChallenges } from '../data/challenges';
+import { logError } from '../utils/analytics';
+import { trackMission } from '../utils/habit';
 
 function shuffle(arr) {
   const a = [...arr];
@@ -11,7 +13,7 @@ function shuffle(arr) {
   return a;
 }
 
-export default function QuizMode({ speak, markStudied }) {
+export default function QuizMode({ speak, markStudied, onAddWeak }) {
   const fullPool = useMemo(() => getAllChallenges(), []);
   const [pool, setPool] = useState(() => shuffle(fullPool));
   const [index, setIndex] = useState(0);
@@ -25,6 +27,9 @@ export default function QuizMode({ speak, markStudied }) {
   };
   const mark = (ok) => {
     markStudied?.();
+    trackMission('drill');
+    if (!ok) logError('grammar', current.model);
+    if (!ok) onAddWeak?.({ en: current.model, es: `Pregunta · ${current.text}`, day: 'Quiz' });
     setScore((s) => ({ correct: s.correct + (ok ? 1 : 0), wrong: s.wrong + (ok ? 0 : 1) }));
     next();
   };
@@ -38,7 +43,7 @@ export default function QuizMode({ speak, markStudied }) {
 
   return (
     <div className="space-y-4 animate-fade">
-      <div className="card p-3 flex items-center justify-between">
+      <div className="metric card p-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Trophy className="w-5 h-5 text-warn" />
           <span className="text-sm font-bold text-slate-100">
@@ -80,7 +85,7 @@ export default function QuizMode({ speak, markStudied }) {
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => mark(true)} className="btn bg-accent text-slate-900 text-sm">Sí, correcto</button>
-              <button onClick={() => mark(false)} className="btn bg-danger text-white text-sm">No, repasar</button>
+              <button onClick={() => mark(false)} className="btn bg-danger text-white text-sm">No, repasar (guardar)</button>
             </div>
           </div>
         )}

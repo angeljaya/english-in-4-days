@@ -10,6 +10,7 @@
   --border-subtle: rgba(15, 23, 42, 0.08);
   --surface-soft: rgba(15, 23, 42, 0.04);
   --accent-color: #10b981;
+  --accent-rgb: 16 185 129;
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --base-size: 16px;
   --card-pad: 1.25rem;
@@ -69,14 +70,10 @@ html:not(.theme-dark) .border-white\/5,
 html:not(.theme-dark) .border-white\/10 { border-color: rgba(15, 23, 42, 0.09) !important; }
 html:not(.theme-dark) .bg-ink\/90 { background-color: rgba(248, 250, 252, 0.92) !important; }
 
-.text-accent { color: var(--accent-color) !important; }
-.bg-accent { background-color: var(--accent-color) !important; }
-.border-accent { border-color: var(--accent-color) !important; }
-
 button { touch-action: manipulation; }
 
 @layer components {
-  .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 2rem); }
+  .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 6rem); }
 
   .card {
     background: var(--bg-card);
@@ -116,3 +113,15 @@ button { touch-action: manipulation; }
 }
 
 textarea, input { user-select: text; -webkit-user-select: text; }
+
+.immersion-mode .text-slate-400 { filter: blur(4px); transition: filter 0.2s; }
+.immersion-mode *:hover > .text-slate-400, .immersion-mode .text-slate-400:active { filter: none; }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* iPhone amplía la pantalla si un campo tiene letra menor de 16px */
+@supports (-webkit-touch-callout: none) { input:not([type='range']):not([type='checkbox']):not([type='radio']), textarea, select { font-size: 16px !important; } }
+
+.focus-mode .metric { display: none !important; }
+.animate-pop { animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }

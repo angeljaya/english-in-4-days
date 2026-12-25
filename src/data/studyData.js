@@ -1,11 +1,13 @@
 // ============================================================================
-//  ENGLISH IN 4 DAYS · Base de datos completa del temario
+//  SEVENGLISH · Base de datos completa del temario
 //  Estructura:
 //    days[] -> blocks[] -> sections[] -> items[] { en, es, note? }
 //  Tipos de sección: vocab | rule | phrases | tense | conjugation | reading
 // ============================================================================
 
-export const days = [
+import { weekDays } from './studyWeek';
+
+const baseDays = [
   // ==========================================================================
   //  DÍA 1 · LUNES
   // ==========================================================================
@@ -576,10 +578,10 @@ export const days = [
             items: [
               { en: 'Monday', es: 'mandei → lunes' },
               { en: 'Tuesday', es: 'tiusdei → martes' },
-              { en: 'Wednesday', es: 'uenzdei → mi?rcoles (D muda)' },
+              { en: 'Wednesday', es: 'uenzdei → miércoles (D muda)' },
               { en: 'Thursday', es: 'zersdei → jueves' },
               { en: 'Friday', es: 'fraidei → viernes' },
-              { en: 'Saturday', es: 'saturdei → s?bado' },
+              { en: 'Saturday', es: 'saturdei → sábado' },
               { en: 'Sunday', es: 'sandei → domingo' },
             ],
           },
@@ -1016,8 +1018,8 @@ export const days = [
   // ==========================================================================
   {
     id: 'day4',
-    tab: 'Jueves AM',
-    title: 'Repaso final y fluidez conversacional',
+    tab: 'Jueves',
+    title: 'Repaso y fluidez conversacional',
     description: 'Conectores, expresiones nativas y plantillas de exposición oral.',
     blocks: [
       {
@@ -1111,6 +1113,7 @@ export const days = [
         sections: [
           {
             id: '4.3.a',
+            noSrs: true,
             type: 'vocab',
             title: 'Suena como un nativo',
             items: [
@@ -1157,3 +1160,5 @@ export const days = [
     ],
   },
 ];
+
+export const days = [...baseDays, ...weekDays];

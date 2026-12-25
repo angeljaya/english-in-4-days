@@ -13,45 +13,29 @@ import {
 import { days } from '../data/studyData';
 import { getAllChallenges } from '../data/challenges';
 import ExamSim from './ExamSim';
-import { splitSentences } from '../hooks/useSpeech';
+import { useNoMic } from '../utils/noMic';
+import { splitSentences, useRecorder } from '../hooks/useSpeech';
 
-// Extrae los discursos del Día 4
+// Discursos modelo de toda la semana
 function getAllSpeeches() {
-  const list = [];
-  const day4 = days.find((d) => d.id === 'day4');
-  if (!day4) return list;
-  day4.blocks.forEach((block) => {
-    block.sections.forEach((section) => {
-      if (section.type === 'speech') {
-        list.push({ title: section.title, text: section.text });
-      }
-    });
-  });
-  return list;
+  return days.flatMap((d) => d.blocks.flatMap((b) => b.sections.filter((s) => s.type === 'speech').map((s) => ({ title: s.title, text: s.text }))));
 }
 
 const TABS = [
   { id: 'exam', label: 'Examen', icon: Timer },
   { id: 'interview', label: 'Entrevista', icon: Shuffle },
   { id: 'teleprompter', label: 'Teleprompter', icon: BookOpen },
-  { id: 'free', label: 'Práctica libre', icon: Mic },
+  { id: 'free', label: 'Libre', icon: Mic },
 ];
 
-export default function OralSimulator({ difficulty = 'basic', onAddWeak, 
+export default function OralSimulator({
+  difficulty = 'basic',
+  onAddWeak,
   initialSub = 'exam',
-  accent,
-  weak,
-  onToggleWeak,
-  markStudied,
   stopSpeech,
-  isSpeaking,
   speak,
   speakSequence,
-  startRecording,
-  stopRecording,
-  isRecording,
-  audioURL,
-  clearAudio,
+  markStudied,
 }) {
   const [tab, setTab] = useState(initialSub);
 
@@ -142,8 +126,8 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
           return (
             <button
               key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 h-10 rounded-lg text-xs font-bold transition ${
+              onClick={() => { stopSpeech?.(); setTab(t.id); }}
+              className={`min-w-0 flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 h-12 rounded-lg text-[11px] sm:text-xs leading-tight font-bold transition ${
                 active ? 'bg-accent text-slate-900' : 'text-slate-300 hover:bg-white/5'
               }`}
             >
@@ -155,17 +139,7 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
       </div>
 
       {tab === 'exam' && (
-        <ExamSim
-            onAddWeak={onAddWeak}
-            difficulty={difficulty}
-          speak={speak}
-          stopSpeech={stopSpeech}
-          isSpeaking={isSpeaking}
-          accent={accent}
-          weak={weak || {}}
-          onToggleWeak={onToggleWeak}
-          markStudied={markStudied}
-        />
+        <ExamSim difficulty={difficulty} onAddWeak={onAddWeak} markStudied={markStudied} />
       )}
 
       {/* ---------- ENTREVISTA ---------- */}
@@ -198,13 +172,7 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
           </div>
 
           {/* Grabadora */}
-          <RecordingPanel
-            startRecording={startRecording}
-            stopRecording={stopRecording}
-            isRecording={isRecording}
-            audioURL={audioURL}
-            clearAudio={clearAudio}
-          />
+          <RecordingPanel />
 
           {/* Respuesta escrita */}
           <div className="card p-4">
@@ -328,13 +296,7 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
             </div>
           </div>
 
-          <RecordingPanel
-            startRecording={startRecording}
-            stopRecording={stopRecording}
-            isRecording={isRecording}
-            audioURL={audioURL}
-            clearAudio={clearAudio}
-          />
+          <RecordingPanel />
         </div>
       )}
 
@@ -372,13 +334,7 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
             </div>
           </div>
 
-          <RecordingPanel
-            startRecording={startRecording}
-            stopRecording={stopRecording}
-            isRecording={isRecording}
-            audioURL={audioURL}
-            clearAudio={clearAudio}
-          />
+          <RecordingPanel />
         </div>
       )}
     </div>
@@ -386,13 +342,11 @@ export default function OralSimulator({ difficulty = 'basic', onAddWeak,
 }
 
 // ---------- Panel de grabación reutilizable ----------
-function RecordingPanel({
-  startRecording,
-  stopRecording,
-  isRecording,
-  audioURL,
-  clearAudio,
-}) {
+function RecordingPanel() {
+  const { startRecording, stopRecording, isRecording, audioURL, clearAudio, error } = useRecorder();
+  const noMic = useNoMic();
+  useEffect(() => { if (noMic) stopRecording(); }, [noMic, stopRecording]);
+  if (noMic) return <p className="card p-4 text-sm">Sin micrófono por hoy: escucha el modelo y escribe tu respuesta.</p>;
   return (
     <div className="card p-4">
       <p className="text-[10px] uppercase tracking-wider text-danger font-bold mb-2">
@@ -419,7 +373,7 @@ function RecordingPanel({
         </button>
         {audioURL && (
           <>
-            <audio src={audioURL} controls className="h-10 max-w-[160px]" />
+            <audio src={audioURL} controls playsInline className="h-10 min-w-0 max-w-[180px]" />
             <button
               onClick={clearAudio}
               className="w-10 h-10 grid place-items-center rounded-xl bg-white/5 text-slate-400 hover:bg-white/10"
@@ -430,6 +384,7 @@ function RecordingPanel({
           </>
         )}
       </div>
+      {error && <p className="text-xs text-danger mt-2">{error}</p>}
       <p className="text-[10px] text-slate-500 mt-2">
         Escucha tu grabación y compara con la pronunciación nativa usando el botón 🔊.
       </p>

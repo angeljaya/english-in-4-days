@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getStudyLog, getExamLog, todayKey, localDateKey } from '../utils/analytics';
+import { getStudyLog, getExamLog, todayKey, localDateKey, errorSummary } from '../utils/analytics';
 
 function buildLastDays(count = 56) {
   const days = [];
@@ -12,7 +12,7 @@ function buildLastDays(count = 56) {
   return days;
 }
 
-export default function StudyHeatmaps() {
+export default function StudyHeatmaps({ onPractice }) {
   const [studyLog, setStudyLog] = useState({});
   const [examLog, setExamLog] = useState({});
 
@@ -23,6 +23,8 @@ export default function StudyHeatmaps() {
     return () => window.removeEventListener('e4d-analytics-updated', sync);
   }, []);
 
+  const errors = errorSummary(30);
+  const worst = Math.max(1, ...errors.map((e) => e.count));
   const dates = buildLastDays(56);
   const todayMin = Math.round(studyLog[todayKey()] || 0);
   const totalMin = Math.round(Object.values(studyLog).reduce((a, b) => a + b, 0));
@@ -71,6 +73,19 @@ export default function StudyHeatmaps() {
             })}
           </div>
         </div>
+      </div>
+      <div style={{ backgroundColor: 'var(--surface-soft)', borderColor: 'var(--border-subtle)' }} className="space-y-2 rounded-xl border p-3">
+        <p className="text-xs font-semibold">Mapa de errores (últimos 30 días)</p>
+        {errors.map((e) => (
+          <div key={e.id} className="flex items-center gap-2 text-xs">
+            <span className="w-24 flex-shrink-0">{e.label}</span>
+            <div style={{ backgroundColor: 'var(--border-subtle)' }} className="h-2 flex-1 overflow-hidden rounded-full">
+              <div style={{ width: `${(e.count / worst) * 100}%`, backgroundColor: 'var(--accent-color)' }} className="h-full" />
+            </div>
+            <span className="w-6 text-right">{e.count}</span>
+            <button type="button" disabled={!e.count} onClick={() => onPractice?.(e.id)} style={{ borderColor: 'var(--accent-color)', color: 'var(--accent-color)' }} className="rounded-lg border px-2 py-1 font-semibold disabled:opacity-30">Practicar esto</button>
+          </div>
+        ))}
       </div>
     </div>
   );

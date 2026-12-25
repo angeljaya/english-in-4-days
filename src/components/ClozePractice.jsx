@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { Volume2, ArrowRight, RotateCcw, Check, X } from 'lucide-react';
 import { buildClozeExercises, makeOptions } from '../utils/cloze';
+import { logError } from '../utils/analytics';
+import { trackMission } from '../utils/habit';
 
 const KIND = { aff: 'Afirmativo (+)', neg: 'Negativo (−)', q: 'Pregunta (?)' };
 const shuffle = (arr) => {
@@ -30,6 +32,8 @@ export default function ClozePractice({ speak, markStudied, onToggleWeak, weak }
     const ok = opt === ex.answer;
     setScore((s) => ({ ok: s.ok + (ok ? 1 : 0), bad: s.bad + (ok ? 0 : 1) }));
     markStudied?.();
+    trackMission('drill');
+    if (!ok) logError('grammar', ex.sentence);
     if (ok) speak(ex.sentence);
     else if (!weak?.[ex.sentence]) onToggleWeak?.({ en: ex.sentence, es: `Tarjeta ${ex.cardName} · ${KIND[ex.kind]}` });
   };
@@ -47,7 +51,7 @@ export default function ClozePractice({ speak, markStudied, onToggleWeak, weak }
 
   return (
     <div className="space-y-4 animate-fade">
-      <div className="card p-3 flex items-center justify-between">
+      <div className="metric card p-3 flex items-center justify-between">
         <span className="text-sm font-bold text-slate-100">
           {score.ok} ✓ · {score.bad} ✗
         </span>

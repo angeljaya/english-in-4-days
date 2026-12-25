@@ -1,23 +1,43 @@
 import { useState } from 'react';
-import { Flame, Target, Mic, Dumbbell, Star, BookOpen, Search, Bell, CalendarPlus, ArrowRight, Timer, CheckCircle2 } from 'lucide-react';
+import { Flame, Target, Mic, Dumbbell, Star, BookOpen, Search, Bell, CalendarPlus, ArrowRight, Timer, Save, Brain } from 'lucide-react';
 import { days } from '../data/studyData';
 import { buildIcs } from '../utils/study';
+import StudyHeatmaps from './StudyHeatmaps';
+import InstallCard from './InstallCard';
+import { MissionCard, Achievements } from './HabitPanel';
+import { streakMessage } from '../utils/streak';
+import { PLAN } from '../utils/placement';
+import { backupDue, readJSON } from '../utils/storage';
+
+// Sección plegada: se abre solo cuando el usuario la toca
+function Fold({ title, children }) {
+  return (
+    <details className="group">
+      <summary className="card flex min-h-[52px] cursor-pointer list-none items-center justify-between !py-3 text-sm font-bold text-slate-100">
+        {title} <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+      </summary>
+      <div className="mt-3 space-y-4">{children}</div>
+    </details>
+  );
+}
 
 function suggestedDay(dayProgress) {
-  const dow = new Date().getDay(); // 1=lun … 4=jue
-  if (dow >= 1 && dow <= 4) return `day${dow}`;
-  const firstOpen = days.find((d) => (dayProgress[d.id] || 0) < 100);
-  return firstOpen ? firstOpen.id : 'day1';
+  const dow = new Date().getDay(); // 0=dom … 6=sáb
+  const todayId = `day${dow || 7}`;
+  if ((dayProgress[todayId] || 0) < 100) return todayId;
+  return days.find((d) => (dayProgress[d.id] || 0) < 100)?.id || todayId;
 }
 
 const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 export default function Home({
-  dayProgress, totalProgress, streak, studiedToday, weakCount,
-  reminder, setReminder, go, openReading,
+  dayProgress, totalProgress, habit, openWarmup, studiedToday, weakCount,
+  reminder, setReminder, go, openReading, openBackup,
 }) {
   const [icsMsg, setIcsMsg] = useState('');
-  const sug = suggestedDay(dayProgress);
+  const placement = readJSON('e4d_placement_v1', null);
+  // Sin avance todavía, manda el diagnóstico
+  const sug = (!totalProgress && PLAN[placement?.level]?.[0]) || suggestedDay(dayProgress);
   const sugDay = days.find((d) => d.id === sug);
   const today = DOW[new Date().getDay()];
   const now = new Date();
@@ -38,11 +58,16 @@ export default function Home({
   };
 
   const actions = [
+    { id: 'shadow', icon: Mic, label: 'Shadowing y Podcast', hint: 'Escucha y repite', color: 'text-info bg-info/15', go: () => go('practice', 'shadow') },
+    { id: 'talk', icon: Brain, label: 'Conversar', hint: 'Historias con ramas', color: 'text-accent bg-accent/15', go: () => go('practice', 'talk') },
+    { id: 'level', icon: Target, label: 'Mi nivel', hint: placement ? `Estimado: ${placement.level}` : 'Diagnóstico A1–C1', color: 'text-warn bg-warn/15', go: () => go('practice', 'level') },
     { id: 'exam', icon: Timer, label: 'Examen simulado', hint: 'Preguntas por voz', color: 'text-warn bg-warn/15', go: () => go('oral', 'exam') },
     { id: 'cloze', icon: Dumbbell, label: 'Completar frases', hint: 'Fórmulas de las 15', color: 'text-accent bg-accent/15', go: () => go('practice', 'cloze') },
     { id: 'pron', icon: Mic, label: 'Pronunciación', hint: 'La app te escucha', color: 'text-info bg-info/15', go: () => go('practice', 'pron') },
     { id: 'weak', icon: Star, label: 'Mis débiles', hint: `${weakCount} marcadas`, color: 'text-warn bg-warn/15', go: () => go('weak') },
     { id: 'read', icon: BookOpen, label: 'Modo lectura', hint: 'Repaso sin distracciones', color: 'text-slate-200 bg-white/10', go: openReading },
+    { id: 'backup', icon: Save, label: 'Respaldo', hint: 'Guardar mi progreso', color: 'text-accent bg-accent/15', go: openBackup },
+    { id: 'repaso', icon: Brain, label: 'Repaso diario', hint: 'Antes de olvidar', color: 'text-info bg-info/15', go: () => go('review') },
     { id: 'search', icon: Search, label: 'Buscar', hint: 'Palabras y tarjetas', color: 'text-info bg-info/15', go: () => go('search') },
   ];
 
@@ -55,28 +80,28 @@ export default function Home({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="card p-4">
-          <div className="flex items-center gap-2 text-warn">
-            <Flame className="w-5 h-5" fill={streak > 0 ? 'currentColor' : 'none'} />
-            <span className="text-3xl font-extrabold text-slate-100">{streak}</span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">{streak === 1 ? 'día seguido' : 'días seguidos'}</p>
-          <p className={`text-[11px] mt-2 flex items-center gap-1 ${studiedToday ? 'text-accent' : 'text-slate-500'}`}>
-            {studiedToday ? (<><CheckCircle2 className="w-3.5 h-3.5" /> Hoy ya estudiaste</>) : 'Hoy aún no estudias'}
-          </p>
+      {backupDue() && (
+        <button type="button" onClick={openBackup} className="card w-full p-3 flex items-center gap-3 text-left">
+          <Save className="w-5 h-5 text-warn flex-shrink-0" />
+          <span className="text-sm text-slate-200">Hace más de una semana que no guardas un respaldo. Toca aquí.</span>
+        </button>
+      )}
+
+      <button type="button" onClick={openWarmup} className="btn-primary w-full py-4 text-base font-extrabold shadow-lg">
+        ⚡ Calentamiento de 60 segundos
+      </button>
+
+      <section aria-label="Tu racha" className="card p-4">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div><p className="text-2xl font-extrabold text-slate-100"><Flame className="mr-1 inline h-5 w-5 text-warn" />{habit.streak}</p><p className="text-[11px] text-slate-400">racha</p></div>
+          <div><p className="text-2xl font-extrabold text-slate-100">{habit.total}</p><p className="text-[11px] text-slate-400">días totales entrenados</p></div>
+          <div><p className={`text-2xl ${habit.jokerReady ? '' : 'opacity-30 grayscale'}`} aria-hidden="true">🃏</p><p className="text-[11px] text-slate-400">{habit.jokerReady ? 'comodín listo' : 'comodín usado'}</p></div>
         </div>
-        <div className="card p-4">
-          <div className="flex items-center gap-2 text-info">
-            <Target className="w-5 h-5" />
-            <span className="text-3xl font-extrabold text-slate-100">{totalProgress}%</span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">del plan completado</p>
-          <div className="mt-2 h-1.5 bg-white/5 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-accent to-info" style={{ width: `${totalProgress}%` }} />
-          </div>
-        </div>
-      </div>
+        <p role="status" className="mt-3 text-sm text-slate-200">{streakMessage(habit, studiedToday)}</p>
+        <p className="mt-1 text-[11px] text-slate-500">El comodín cubre un día sin estudiar, una vez cada 7 días. Plan completado: {totalProgress}%.</p>
+      </section>
+
+      <MissionCard onGo={go} />
 
       <div className="card p-4">
         <p className="text-[11px] font-bold text-info">Hoy es {today} · te toca</p>
@@ -92,6 +117,9 @@ export default function Home({
         </button>
       </div>
 
+      <InstallCard openBackup={openBackup} />
+
+      <Fold title="Todas las actividades">
       <div className="grid grid-cols-2 gap-3">
         {actions.map((a) => {
           const Icon = a.icon;
@@ -105,8 +133,10 @@ export default function Home({
         })}
       </div>
 
+      </Fold>
+      <Fold title="Mi semana y logros">
       <div className="card p-4">
-        <p className="text-[11px] font-bold text-info mb-2">Mi plan de 4 días</p>
+        <p className="text-[11px] font-bold text-info mb-2">Mi semana de inmersión · 7 días</p>
         <div className="space-y-2">
           {days.map((d) => (
             <button key={d.id} onClick={() => go(d.id)} className="w-full flex items-center gap-3 text-left">
@@ -120,6 +150,14 @@ export default function Home({
         </div>
       </div>
 
+      <Achievements total={habit.total} />
+
+      </Fold>
+      <Fold title="Mi progreso y errores">
+      <StudyHeatmaps onPractice={(cat) => go('practice', `drill:${cat}`)} />
+
+      </Fold>
+      <Fold title="Recordatorio de estudio">
       <div className="card p-4">
         <p className="text-sm font-bold text-slate-100 flex items-center gap-2"><Bell className="w-4 h-4 text-warn" /> Recordatorio de estudio</p>
         <div className="mt-3 flex items-center gap-3">
@@ -144,6 +182,7 @@ export default function Home({
           cerrada, usa el botón del calendario.
         </p>
       </div>
+      </Fold>
     </main>
   );
 }

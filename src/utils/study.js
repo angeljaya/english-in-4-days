@@ -46,7 +46,7 @@ export function buildIcs(timeHHMM = '19:00', days = 14) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//English in 4 Days//ES',
+    'PRODID:-//SEVENGLISH//ES',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:english4d-${Date.now()}@local`,
@@ -54,7 +54,7 @@ export function buildIcs(timeHHMM = '19:00', days = 14) {
     `DTSTART:${start}`,
     `DTEND:${end}`,
     `RRULE:FREQ=DAILY;COUNT=${days}`,
-    'SUMMARY:Estudiar inglés (English in 4 Days)',
+    'SUMMARY:Estudiar inglés (SEVENGLISH)',
     `DESCRIPTION:Practica 20 minutos hablando en voz alta. ${url}`,
     'BEGIN:VALARM',
     'TRIGGER:PT0M',

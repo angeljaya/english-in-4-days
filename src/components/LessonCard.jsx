@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { phonetic } from '../utils/phonetic';
 import { splitSentences } from '../hooks/useSpeech';
 import { getModelAnswer } from '../data/modelAnswers';
 import {
@@ -12,6 +13,8 @@ import {
   PlayCircle,
   Mic,
   Star,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 // ============================================================
@@ -90,6 +93,7 @@ function ChallengeLine({ text, idx, cardN, name, onSpeak, weak, onToggleWeak }) 
 // ============================================================
 function VocabRow({ item, onSpeak, isDone, onToggleDone, isWeak, onToggleWeak }) {
   return (
+    <div>
     <div
       className={`flex items-center gap-2 p-3 rounded-xl border transition ${
         isDone
@@ -110,7 +114,9 @@ function VocabRow({ item, onSpeak, isDone, onToggleDone, isWeak, onToggleWeak })
         className="flex-1 text-left min-w-0"
       >
         <p className="text-sm font-semibold text-slate-100 whitespace-normal break-words">{item.en}</p>
-                        <p className="text-xs italic font-bold text-accent/90 mt-0.5">{item.phonetic || toPhonetic(item.en)}</p>
+        {item.en.length > 1 && !item.es?.includes(' · ') && phonetic(item.en) && (
+          <p className="text-xs italic font-bold text-accent mt-0.5">{phonetic(item.en)}</p>
+        )}
         <p className="text-xs text-slate-400 whitespace-normal break-words">{item.es}</p>
       </button>
 
@@ -127,6 +133,13 @@ function VocabRow({ item, onSpeak, isDone, onToggleDone, isWeak, onToggleWeak })
       >
         <Check className="w-4 h-4" />
       </button>
+    </div>
+    {item.ex && (
+      <button type="button" onClick={() => onSpeak(item.ex)} className="mt-1 ml-3 flex items-start gap-2 text-left">
+        <Volume2 className="w-4 h-4 text-info flex-shrink-0 mt-0.5" />
+        <span className="text-xs text-slate-300">{item.ex} <span className="text-slate-500">· {item.exEs}</span></span>
+      </button>
+    )}
     </div>
   );
 }
@@ -269,33 +282,13 @@ function ModalCard({ card, onSpeak, onSpeakSequence, isOpen, onToggle, done, onT
 //  Componente principal
 // ============================================================
 
-function toPhonetic(en) {
-  if (!en) return '';
-  let s = en.toLowerCase();
-  const rules = [
-    [/\bdoesn't\b/g, 'dasnt'], [/\bdon't\b/g, 'dont'], [/\bdidn't\b/g, 'didnt'],
-    [/\bisn't\b/g, 'isnt'], [/\baren't\b/g, 'arnt'], [/\bcan't\b/g, 'kant'],
-    [/\bwon't\b/g, 'uont'], [/\bwouldn't\b/g, 'udnt'], [/\bshouldn't\b/g, 'shudnt'],
-    [/\bi'm\b/g, 'aim'], [/\byou're\b/g, 'iur'], [/\bhe's\b/g, 'jis'],
-    [/\bshe's\b/g, 'shis'], [/\bit's\b/g, 'its'], [/\bwe're\b/g, 'uir'],
-    [/\bthey're\b/g, 'deir'], [/\bthe\b/g, 'da'], [/\bthis\b/g, 'dis'],
-    [/\bthat\b/g, 'dat'], [/\bthese\b/g, 'diis'], [/\bthose\b/g, 'dous'],
-    [/\bwith\b/g, 'uiz'], [/\bwhat\b/g, 'uat'], [/\bwhere\b/g, 'uer'],
-    [/\bwhen\b/g, 'uen'], [/\bwho\b/g, 'ju'], [/\bwhy\b/g, 'uai'],
-    [/\bhow\b/g, 'jau'], [/\bshe\b/g, 'shi'], [/\bhe\b/g, 'ji'],
-    [/\bwe\b/g, 'ui'], [/\bthey\b/g, 'dei'], [/\byou\b/g, 'iu'],
-    [/\bwork\b/g, 'uerk'], [/\bSunday\b/gi, 'sandei'], [/\bMonday\b/gi, 'mandei'],
-    [/tion\b/g, 'shon'], [/sion\b/g, 'shon'], [/ough/g, 'of'],
-    [/ee/g, 'ii'], [/oo/g, 'uu'], [/sh/g, 'sh'], [/ch/g, 'ch'],
-    [/ph/g, 'f'], [/qu/g, 'ku'], [/\bw/g, 'u'], [/\by(?=[aeiou])/g, 'i'],
-    [/\bh(?=[aeiou])/g, 'j'], [/j/g, 'y'], [/v/g, 'b']
-  ];
-  for (const [rx, rep] of rules) s = s.replace(rx, rep);
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 export default function LessonCard({ section, speak, speakSequence, done = {}, onToggle, weak = {}, onToggleWeak }) {
   const [openCards, setOpenCards] = useState({});
+  const blockKey = `e4d_hide_${section.id || section.title}`;
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(blockKey) === '1'; } catch { return false; }
+  });
+  const [immersion, setImmersion] = useState(false);
 
   const toggleDone = (key) => onToggle(key);
 
@@ -303,25 +296,89 @@ export default function LessonCard({ section, speak, speakSequence, done = {}, o
     setOpenCards((prev) => ({ ...prev, [n]: !prev[n] }));
   };
 
+  const toggleHide = () => {
+    const next = !hidden;
+    setHidden(next);
+    try { localStorage.setItem(blockKey, next ? '1' : '0'); } catch {}
+  };
+
+  const blockKeys = section.type === 'modals'
+    ? (section.cards || []).map((c) => `modal-${c.n}`)
+    : section.type === 'speech'
+      ? [`speech-${section.id}`]
+      : (section.items || []).map((i) => `${i.en}|${i.es}`);
+
+  const allDone = blockKeys.length > 0 && blockKeys.every((k) => Boolean(done[k]));
+
+  const toggleBlockDone = () => {
+    const target = !allDone;
+    blockKeys.forEach((k) => {
+      if (Boolean(done[k]) !== target) onToggle(k);
+    });
+    if (target && !hidden) {
+      setHidden(true);
+      try { localStorage.setItem(blockKey, '1'); } catch {}
+    }
+  };
+
   const doneCount = Object.values(done).filter(Boolean).length;
 
   return (
-    <section className="card p-4 animate-fade">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-extrabold text-slate-100 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-warn" />
+    <section className={`card p-4 animate-fade ${immersion ? "immersion-mode" : ""}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <button type="button" onClick={toggleHide} className="text-sm font-extrabold flex items-center gap-2 text-left hover:opacity-80">
+          <Sparkles className="w-4 h-4 text-warn flex-shrink-0" />
           {section.title}
-        </h3>
-        {doneCount > 0 && (
-          <span className="chip bg-accent/15 text-accent text-[10px]">
-            {doneCount} ✓
-          </span>
-        )}
+        </button>
+        <div className="flex items-center gap-1.5">
+          {doneCount > 0 && (
+            <span className="chip bg-accent/15 text-accent text-[10px]">
+              {doneCount} ✓
+            </span>
+          )}
+          {['vocab', 'rule', 'tense', 'conjugation'].includes(section.type) && (
+            <button
+              onClick={() => setImmersion((v) => !v)}
+              title={immersion ? 'Mostrar traducciones en español' : 'Modo Inmersión: ocultar español para entrenar comprensión'}
+              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                immersion
+                  ? 'bg-sky-500/15 border-sky-500/40 text-sky-400'
+                  : 'border-slate-500/20 opacity-75 hover:opacity-100'
+              }`}
+            >
+              {immersion ? 'Solo EN' : 'ES'}
+            </button>
+          )}
+          {blockKeys.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleBlockDone}
+              title={allDone ? 'Desmarcar bloque dominado' : 'Marcar todo este bloque como dominado'}
+              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition flex items-center gap-1 ${
+                allDone
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
+                  : 'border-slate-500/20 opacity-75 hover:opacity-100'
+              }`}
+            >
+              <Check className="w-3 h-3" />
+              <span>{allDone ? 'Dominado' : 'Ya lo sé'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={toggleHide}
+            title={hidden ? 'Mostrar contenido del bloque' : 'Ocultar bloque'}
+            className="p-1.5 rounded-lg border border-slate-500/20 opacity-75 hover:opacity-100 transition"
+          >
+            {hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
+      {!hidden && (<>
 
       {/* VOCAB / RULE / TENSE / CONJUGATION */}
       {['vocab', 'rule', 'tense', 'conjugation'].includes(section.type) && (
-        <div className="space-y-2">
+        <div className={section.items.length >= 20 && section.items.every((x) => String(x.en || '').trim().length <= 3) ? 'grid grid-cols-2 sm:grid-cols-3 gap-2' : 'space-y-2'}>
           {section.items.map((item, i) => (
             <VocabRow
               key={i}
@@ -401,6 +458,7 @@ export default function LessonCard({ section, speak, speakSequence, done = {}, o
           </button>
         </div>
       )}
+      </>)}
     </section>
   );
 }

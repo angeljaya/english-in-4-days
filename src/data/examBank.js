@@ -1,4 +1,6 @@
-export const EXAM_ORDER = ['day1', 'day2', 'day3', 'day4', 'final'];
+import { newExams, extras } from './examWeek';
+
+export const EXAM_ORDER = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7', 'final'];
 
 export const EXAM_BANK = {
   day1: {
@@ -262,7 +264,7 @@ export const EXAM_BANK = {
     }
   },
   final: {
-    title: 'Examen Final · Certificación Integral 4 Días',
+    title: 'Examen Final · Certificación Integral SEVENGLISH',
     levels: {
       basic: {
         listening: [
@@ -327,3 +329,15 @@ export const EXAM_BANK = {
     }
   }
 };
+
+// Añade traducciones y respuestas modelo a los exámenes anteriores
+for (const [day, levels] of Object.entries(extras)) {
+  for (const [level, x] of Object.entries(levels)) {
+    const e = EXAM_BANK[day].levels[level];
+    e.listening.forEach((q, i) => { q.es = x.l[i]; });
+    e.speaking.forEach((q, i) => { q.es = x.s[i]; });
+    e.reading.forEach((q, i) => { q.key = { en: x.r[i][0], es: x.r[i][1] }; });
+    e.writing.forEach((q, i) => { q.sample = x.w[i][0]; q.es = x.w[i][1]; });
+  }
+}
+Object.assign(EXAM_BANK, newExams);

@@ -1,5 +1,6 @@
+import { useBack } from '../utils/back';
 import { useState, useEffect } from 'react';
-import { GraduationCap, VolumeX, BookOpen, SlidersHorizontal, Sun, Moon, X } from 'lucide-react';
+import { GraduationCap, VolumeX, BookOpen, SlidersHorizontal, Sun, Moon, X, Plus, Save } from 'lucide-react';
 
 const UI_KEY = 'english-4d-ui-prefs-v1';
 
@@ -19,8 +20,12 @@ export default function Header({
   isSpeaking,
   onStop,
   onOpenReading,
+  onAddWord,
+  onBackup,
+  source,
 }) {
   const [openPrefs, setOpenPrefs] = useState(false);
+  useBack(openPrefs, () => setOpenPrefs(false), 3);
   const [prefs, setPrefs] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(UI_KEY)) || {
@@ -45,7 +50,16 @@ export default function Header({
     root.classList.add(`size-${prefs.size}`);
     root.classList.toggle('air-wide', prefs.air === 'wide');
     root.style.setProperty('--accent-color', prefs.color);
+    const n = parseInt(String(prefs.color).slice(1), 16);
+    root.style.setProperty('--accent-rgb', `${n >> 16} ${(n >> 8) & 255} ${n & 255}`);
   }, [prefs]);
+
+  useEffect(() => {
+    if (!openPrefs) return;
+    const onKey = (e) => { if (e.key === 'Escape') setOpenPrefs(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openPrefs]);
 
   const updatePref = (k, v) => setPrefs((p) => ({ ...p, [k]: v }));
 
@@ -62,9 +76,9 @@ export default function Header({
                 <GraduationCap className="w-5 h-5 text-accent" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-extrabold leading-tight truncate">English Sprint</h1>
+                <h1 className="text-sm font-extrabold leading-tight truncate">SEVENGLISH</h1>
                 <p className="text-[11px] text-slate-400 leading-tight">
-                  Progreso: <span className="font-bold text-accent">{totalProgress}%</span>
+                  {isSpeaking && source === 'device' ? 'Voz del celular' : <>Progreso: <span className="font-bold text-accent">{totalProgress}%</span></>}
                 </p>
               </div>
             </div>
@@ -82,7 +96,16 @@ export default function Header({
               
 
               <button
+                onClick={onAddWord}
+                aria-label="Añadir palabra de clase"
+                className="h-9 w-9 rounded-xl bg-white/5 text-slate-200 grid place-items-center hover:bg-white/10"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+
+              <button
                 onClick={onOpenReading}
+                aria-label="Modo lectura"
                 className="h-9 w-9 rounded-xl bg-white/5 text-slate-200 grid place-items-center hover:bg-white/10"
               >
                 <BookOpen className="w-4 h-4" />
@@ -90,10 +113,11 @@ export default function Header({
 
               <button
                 onClick={() => setOpenPrefs(true)}
+                aria-label="Estilo y voz"
                 className="h-9 px-3 rounded-xl bg-accent text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Estilo</span>
+                <span className="hidden sm:inline">Estilo</span>
               </button>
             </div>
           </div>
@@ -109,28 +133,20 @@ export default function Header({
           <div className="card w-full max-w-md space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold">Personalizar Apariencia</h2>
-              <div>
+              <button onClick={() => setOpenPrefs(false)} aria-label="Cerrar" className="p-1.5 rounded-lg bg-white/5">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-bold text-slate-400">Velocidad de voz</p>
-                <span className="text-xs font-extrabold text-accent">{rate.toFixed(1)}x</span>
+                <span className="text-xs font-extrabold text-accent">{rate.toFixed(2)}x</span>
               </div>
-              <input
-                type="range"
-                min="0.5"
-                max="1.5"
-                step="0.1"
-                value={rate}
-                onChange={(e) => setRate(parseFloat(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
-              />
+              <input type="range" min="0.5" max="1.5" step="0.05" value={rate} aria-label="Velocidad de voz" onChange={(e) => setRate(parseFloat(e.target.value))} className="w-full cursor-pointer" style={{ accentColor: 'var(--accent-color)' }} />
               <div className="flex justify-between text-[10px] text-slate-400 mt-1">
                 <span>0.5x</span><span>1.0x</span><span>1.5x</span>
               </div>
-            </div>
-
-            <button onClick={() => setOpenPrefs(false)} className="p-1.5 rounded-lg bg-white/5">
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
             <div>
@@ -254,6 +270,10 @@ export default function Header({
                 </select>
               </div>
             </div>
+
+            <button onClick={() => { setOpenPrefs(false); onBackup?.(); }} className="btn-ghost w-full text-sm flex items-center justify-center gap-2">
+              <Save className="w-4 h-4" /> Respaldar mi progreso
+            </button>
 
             <button onClick={() => setOpenPrefs(false)} className="btn-primary w-full text-sm">
               Listo

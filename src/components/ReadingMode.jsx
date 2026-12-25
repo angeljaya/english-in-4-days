@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Minus, Sun, Moon } from 'lucide-react';
 import { days } from '../data/studyData';
+import { isLabel } from '../utils/text';
 import { getModelAnswer } from '../data/modelAnswers';
 
 const SIZES = ['text-sm', 'text-base', 'text-lg', 'text-xl', 'text-2xl'];
@@ -73,7 +74,7 @@ export default function ReadingMode({ onClose, speak, weak }) {
             {weakList.map((w) => (
               <div key={w.en} className={`py-3 border-b ${rule}`}>
                 <En speak={speak} className="font-semibold">{w.en}</En>
-                {w.es && <p className={`text-[0.8em] ${sub}`}>{w.es}</p>}
+                {!isLabel(w.es) && <p className={`text-[0.8em] ${sub}`}>{w.es}</p>}
               </div>
             ))}
           </>
